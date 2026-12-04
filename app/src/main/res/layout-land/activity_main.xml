@@ -84,23 +84,6 @@
                 android:layout_marginEnd="8dp"
                 android:layout_weight="0.95"
                 android:scrollbars="none">
-
-                
-        <LinearLayout
-            android:id="@+id/studySubjectSelectorCard"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:layout_marginBottom="8dp"
-            android:background="@drawable/bg_glass_inner"
-            android:orientation="vertical"
-            android:padding="10dp"
-            android:visibility="gone">
-            <TextView android:id="@+id/tvStudySelectorHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginBottom="7dp" android:text="Study Subject (optional):" android:textColor="#FF94A3B8" android:textSize="11.5sp" android:textStyle="bold" />
-            <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none">
-                <LinearLayout android:id="@+id/studySelectorChips" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" />
-            </HorizontalScrollView>
-        </LinearLayout>
 <LinearLayout
                     android:id="@+id/cardTimerMain"
                     android:layout_width="match_parent"
@@ -177,6 +160,61 @@
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </FrameLayout>
+                    <LinearLayout
+                        android:id="@+id/studySubjectSelectorCard"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_glass_inner"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+                        <LinearLayout
+                            android:id="@+id/studyDropdownTrigger"
+                            android:layout_width="match_parent"
+                            android:layout_height="38dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp">
+                            <View
+                                android:id="@+id/studyDropdownDot"
+                                android:layout_width="9dp"
+                                android:layout_height="9dp"
+                                android:layout_marginEnd="8dp"
+                                android:background="@drawable/bg_pill_badge" />
+                            <TextView
+                                android:id="@+id/tvStudySelectorHint"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="Study Subject"
+                                android:textColor="#CBD5E1"
+                                android:textSize="12sp"
+                                android:textStyle="bold" />
+                            <TextView
+                                android:id="@+id/studyDropdownChevron"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="▲"
+                                android:textColor="#34D399"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:id="@+id/studySelectorChips"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingBottom="4dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
+                            android:visibility="gone" />
+                    </LinearLayout>
+
 
                     <Button
                         android:id="@+id/btnStartStop"
@@ -359,7 +397,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
                         android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
                                 <!-- Uniform 2x2 Glass Dashboard Grid (Apps, Websites, Stats, Logs) -->
                 <!-- Live Missing Permissions Red Alert Card -->

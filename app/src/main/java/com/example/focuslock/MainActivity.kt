@@ -737,6 +737,8 @@ class MainActivity : Activity() {
         updateManageAppsButton()
         updateStats()
         updateClockAndState()
+        refreshStudyDashboard()
+        refreshBentoDashboard()
         handler.post(ticker)
     }
 
