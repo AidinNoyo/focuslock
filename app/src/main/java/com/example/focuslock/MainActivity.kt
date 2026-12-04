@@ -508,6 +508,7 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
                 FocusStateManager.stopSession(this)
+                try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
                 val stopIntent = Intent(this, FocusTimerService::class.java).apply {
                     action = FocusTimerService.ACTION_STOP
                 }
@@ -754,6 +755,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
         updatePermissionsBanner()
         updateManageAppsButton()
         updateStats()

@@ -87,5 +87,42 @@
             <activity android:name=".StudyActivity" android:exported="false" />
             <activity android:name=".SettingsActivity" android:exported="false" />
             <activity android:name=".ProfileActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+    
+        <receiver
+            android:name=".FocusControlWidget"
+            android:exported="true"
+            android:label="Focus Control">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_focus_control_info" />
+        </receiver>
+
+        <receiver
+            android:name=".FocusStatsWidget"
+            android:exported="true"
+            android:label="Focus Stats">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_focus_stats_info" />
+        </receiver>
+
+        <receiver
+            android:name=".PomodoroWidget"
+            android:exported="true"
+            android:label="Quick Focus">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_pomodoro_info" />
+        </receiver>
+
     </application>
 </manifest>
