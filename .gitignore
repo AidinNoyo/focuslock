@@ -1,0 +1,49 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.idea_modules/
+out/
+
+# Local configuration
+local.properties
+secrets.properties
+
+# Signing keys and credentials
+*.jks
+*.keystore
+keystore.properties
+
+# Generated files
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Kotlin
+.kotlin/
+
+# Logs
+*.log
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.swp
+*.bak
+
+# Firebase / Google credentials
+google-services.json
+GoogleService-Info.plist
+

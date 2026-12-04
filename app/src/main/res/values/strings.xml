@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FocusLock</string>
+    <string name="accessibility_service_description">FocusLock Blocker Service — Prevents opening selected apps during focus sessions</string>
+</resources>
