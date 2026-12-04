@@ -849,6 +849,11 @@ class MainActivity : Activity() {
             startActivity(android.content.Intent(this, StudyActivity::class.java))
             overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
         }
+        findViewById<android.view.View?>(R.id.menuItemProfile)?.setOnClickListener {
+            findViewById<android.view.View?>(R.id.cardHamburgerMenu)?.visibility = android.view.View.GONE
+            startActivity(android.content.Intent(this, ProfileActivity::class.java))
+            overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+        }
         refreshStudyDashboard()
     }
 
@@ -863,6 +868,7 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.parseColor(if (enabled) "#34D399" else "#94A3B8"))
         }
         findViewById<android.widget.TextView?>(R.id.tvMenuStudy)?.text = if (fa) "حالت مطالعه" else "Study Mode"
+        findViewById<android.widget.TextView?>(R.id.tvMenuProfile)?.text = if (fa) "پروفایل" else "Profile"
         if (!StudyManager.isFocusRunning(this) && StudyManager.hasPendingActiveSession(this)) StudyManager.finalizeActiveSession(this)
         StudyUiHelper.bindDashboardSelector(this, findViewById(R.id.studySubjectSelectorCard), findViewById(R.id.studySelectorChips), findViewById(R.id.tvStudySelectorHint))
     }
