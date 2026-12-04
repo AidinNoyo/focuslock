@@ -1,5 +1,6 @@
 package com.example.focuslock
 
+import android.app.Dialog
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -7,13 +8,20 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.widget.LinearLayout
 import android.widget.OverScroller
+import android.widget.TextView
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
@@ -32,27 +40,31 @@ class StudyTimelineView @JvmOverloads constructor(
         val timeRange: String,
         val durLabel: String,
         val isLive: Boolean,
-        var col: Int = 0
+        var col: Int = 0,
+        // hit box in content coords (y without scroll)
+        var left: Float = 0f,
+        var top: Float = 0f,
+        var right: Float = 0f,
+        var bottom: Float = 0f
     )
 
     private var blocks: List<Block> = emptyList()
-    /** Ordered subject columns (stable X position per subject). */
-    private var columns: List<Pair<String, String>> = emptyList() // id to name
+    private var columns: List<Pair<String, String>> = emptyList()
     private var dayStartHour = 0
     private var dayEndHour = 24
     private var showNowLine = false
     private var isFa = false
     private var emptyMsg = "No sessions"
 
-    private var hourHeightPx = dp(40f)
-    private val minHourH = dp(22f)
-    private val maxHourH = dp(88f)
+    private var hourHeightPx = dp(48f) // taller → clearer minute resolution
+    private val minHourH = dp(24f)
+    private val maxHourH = dp(120f)
     private var scrollY = 0f
-    private val topPad = dp(12f)
+    private val topPad = dp(18f)
     private val bottomPad = dp(16f)
     private val gutterW = dp(36f)
     private val colGap = dp(3f)
-    private val colW = dp(28f) // NARROW fixed width per subject
+    private val colW = dp(28f)
 
     private val scroller = OverScroller(context)
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -73,8 +85,19 @@ class StudyTimelineView @JvmOverloads constructor(
             scroller.fling(0, scrollY.toInt(), 0, -vy.toInt(), 0, 0, 0, maxScroll().toInt())
             postInvalidateOnAnimation(); return true
         }
+        override fun onSingleTapUp(e: MotionEvent): Boolean {
+            val contentY = e.y + scrollY
+            val hit = blocks.lastOrNull { b ->
+                e.x >= b.left && e.x <= b.right && contentY >= b.top && contentY <= b.bottom
+            }
+            if (hit != null) {
+                showBlockDetails(hit)
+                return true
+            }
+            return false
+        }
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            hourHeightPx = if (hourHeightPx < dp(48f)) dp(60f) else dp(34f)
+            hourHeightPx = if (hourHeightPx < dp(56f)) dp(72f) else dp(36f)
             clampScroll(); invalidate(); return true
         }
     })
@@ -82,6 +105,9 @@ class StudyTimelineView @JvmOverloads constructor(
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#14FFFFFF"); strokeWidth = dp(1f)
         pathEffect = DashPathEffect(floatArrayOf(dp(4f), dp(6f)), 0f)
+    }
+    private val minorGridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#0AFFFFFF"); strokeWidth = dp(0.8f)
     }
     private val hourTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#64748B"); textSize = sp(10f); typeface = Typeface.MONOSPACE
@@ -125,8 +151,10 @@ class StudyTimelineView @JvmOverloads constructor(
             val solid = Color.rgb(Color.red(col), Color.green(col), Color.blue(col))
             val eh = if (eMin >= 1439.9f) 24 else c2.get(Calendar.HOUR_OF_DAY)
             val em = if (eMin >= 1439.9f) 0 else c2.get(Calendar.MINUTE)
-            val range = String.format(Locale.US, "%02d:%02d–%02d:%02d",
-                c1.get(Calendar.HOUR_OF_DAY), c1.get(Calendar.MINUTE), eh, em)
+            val range = String.format(
+                Locale.US, "%02d:%02d – %02d:%02d",
+                c1.get(Calendar.HOUR_OF_DAY), c1.get(Calendar.MINUTE), eh, em
+            )
             Block(
                 subjectId = s.subjectId,
                 label = s.subjectName,
@@ -139,7 +167,6 @@ class StudyTimelineView @JvmOverloads constructor(
             )
         }
 
-        // Stable X column per subject (not per-overlap lane)
         val order = LinkedHashMap<String, String>()
         parsed.sortedBy { it.startMin }.forEach { b ->
             if (!order.containsKey(b.subjectId)) order[b.subjectId] = b.label
@@ -210,21 +237,23 @@ class StudyTimelineView @JvmOverloads constructor(
         hourTextPaint.textAlign = if (rtl) Paint.Align.LEFT else Paint.Align.RIGHT
         val labelX = if (rtl) w - gutterW + dp(4f) else gutterW - dp(4f)
 
-        val labelEvery = if (hourHeightPx < dp(28f)) 2 else 1
+        val startOffsetMin = dayStartHour * 60f
+        val pxPerMin = hourHeightPx / 60f
+
+        // Hour + 15-min minor lines when zoomed in enough
         for (h in dayStartHour..dayEndHour) {
             val y = topPad + (h - dayStartHour) * hourHeightPx
             canvas.drawLine(trackLeft, y, trackRight, y, gridPaint)
-            if ((h - dayStartHour) % labelEvery == 0) {
-                canvas.drawText(String.format(Locale.US, "%02d", h), labelX, y + dp(3.5f), hourTextPaint)
+            canvas.drawText(String.format(Locale.US, "%02d", h), labelX, y + dp(3.5f), hourTextPaint)
+            if (hourHeightPx >= dp(56f) && h < dayEndHour) {
+                for (q in 1..3) {
+                    val my = y + q * (hourHeightPx / 4f)
+                    canvas.drawLine(trackLeft, my, trackRight, my, minorGridPaint)
+                }
             }
         }
 
-        val n = max(1, columns.size)
-        val startOffsetMin = dayStartHour * 60f
-        val pxPerMin = hourHeightPx / 60f
-        val minBlockH = dp(14f)
-
-        // Each subject owns a fixed X column
+        val minBlockH = dp(12f)
         blocks.forEach { b ->
             val y1 = topPad + (b.startMin - startOffsetMin) * pxPerMin
             val rawY2 = topPad + (b.endMin - startOffsetMin) * pxPerMin
@@ -237,12 +266,13 @@ class StudyTimelineView @JvmOverloads constructor(
             }
             val right = left + colW
 
+            b.left = left; b.top = y1; b.right = right; b.bottom = y2
+
             rect.set(left, y1 + dp(0.5f), right, y2 - dp(0.5f))
-            boxFillPaint.color = b.colorInt // solid 100%
+            boxFillPaint.color = b.colorInt
             canvas.drawRoundRect(rect, dp(4f), dp(4f), boxFillPaint)
         }
 
-        // Tiny subject dots/legend under top
         if (columns.isNotEmpty()) {
             columns.forEachIndexed { i, (_, name) ->
                 val cx = if (rtl) {
@@ -251,7 +281,7 @@ class StudyTimelineView @JvmOverloads constructor(
                     trackLeft + i * (colW + colGap) + colW / 2f
                 }
                 val short = if (name.length <= 3) name else name.take(2)
-                canvas.drawText(short, cx, topPad - dp(2f), headerPaint)
+                canvas.drawText(short, cx, topPad - dp(4f), headerPaint)
             }
         }
 
@@ -272,8 +302,58 @@ class StudyTimelineView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    private fun showBlockDetails(b: Block) {
+        val d = Dialog(context)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val card = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_dialog)
+            setPadding(dpInt(16), dpInt(16), dpInt(16), dpInt(16))
+            layoutDirection = if (isFa) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
+        }
+        // color bar
+        card.addView(View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpInt(4)).apply { bottomMargin = dpInt(12) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(4f)
+                setColor(b.colorInt)
+            }
+        })
+        card.addView(TextView(context).apply {
+            text = b.label + if (b.isLive) (if (isFa) "  ● زنده" else "  ● LIVE") else ""
+            setTextColor(Color.WHITE); textSize = 17f; setTypeface(null, Typeface.BOLD)
+        })
+        fun row(k: String, v: String) {
+            card.addView(TextView(context).apply {
+                text = "$k:  $v"
+                setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f
+                setPadding(0, dpInt(6), 0, 0)
+            })
+        }
+        row(if (isFa) "شروع" else "Start", b.timeRange.substringBefore("–").trim().ifEmpty { b.timeRange.substringBefore("-").trim() })
+        row(if (isFa) "پایان" else "End", b.timeRange.substringAfter("–").trim().ifEmpty { b.timeRange.substringAfter("-").trim() })
+        row(if (isFa) "مدت" else "Duration", b.durLabel)
+        row(if (isFa) "بازه" else "Range", b.timeRange)
+
+        card.addView(TextView(context).apply {
+            text = if (isFa) "بستن" else "Close"
+            setTextColor(Color.parseColor("#34D399")); textSize = 14f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dpInt(14), 0, 0)
+            setOnClickListener { d.dismiss() }
+        })
+        d.setContentView(card)
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val w = (resources.displayMetrics.widthPixels * 0.82f).toInt().coerceAtMost(dpInt(340))
+            setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        d.show()
+    }
+
     private fun dp(v: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, resources.displayMetrics)
     private fun sp(v: Float): Float =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
+    private fun dpInt(v: Int): Int = dp(v.toFloat()).toInt()
 }

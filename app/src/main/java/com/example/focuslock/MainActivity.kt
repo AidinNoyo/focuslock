@@ -507,6 +507,10 @@ class MainActivity : Activity() {
                     action = FocusTimerService.ACTION_STOP
                 }
                 startService(stopIntent)
+                // Unlock study subject selector immediately after stop
+                StudyManager.finalizeActiveSession(this)
+                refreshStudyDashboard()
+                updateClockAndState()
             } else {
                 if (!FocusStateManager.isAccessibilityEnabled(this)) {
                     Toast.makeText(this, strings.toastNeedAccessibility, Toast.LENGTH_SHORT).show()
@@ -661,6 +665,17 @@ class MainActivity : Activity() {
     private fun updateClockAndState() {
         val strings = AppStrings.get(currentLang)
         val running = FocusStateManager.isRunning(this)
+        // Keep study selector lock state in sync with timer
+        if (!running) {
+            if (StudyManager.hasPendingActiveSession(this)) StudyManager.finalizeActiveSession(this)
+        }
+        // rebind only when lock state may have changed — cheap bind
+        StudyUiHelper.bindDashboardSelector(
+            this,
+            findViewById(R.id.studySubjectSelectorCard),
+            findViewById(R.id.studySelectorChips),
+            findViewById(R.id.tvStudySelectorHint)
+        )
         swStrictMode.isEnabled = !running
 
         if (running) {
