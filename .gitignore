@@ -43,7 +43,6 @@ Thumbs.db
 *.swp
 *.bak
 
-# Firebase / Google credentials
+# Firebase credentials
 google-services.json
 GoogleService-Info.plist
-
