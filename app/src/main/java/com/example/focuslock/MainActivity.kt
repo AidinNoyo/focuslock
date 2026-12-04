@@ -52,8 +52,6 @@ class MainActivity : Activity() {
     private lateinit var tvMenuLogs: TextView
     private lateinit var menuItemSettings: LinearLayout
     private lateinit var tvMenuSettings: TextView
-    private lateinit var tvMenuSettingsBadge: TextView
-
     private lateinit var layoutPermissions: LinearLayout
     private lateinit var tvPermHeader: TextView
     private lateinit var btnPermAccessibility: Button
@@ -141,8 +139,6 @@ class MainActivity : Activity() {
         tvMenuLogs = findViewById(R.id.tvMenuLogs)
         menuItemSettings = findViewById(R.id.menuItemSettings)
         tvMenuSettings = findViewById(R.id.tvMenuSettings)
-        tvMenuSettingsBadge = findViewById(R.id.tvMenuSettingsBadge)
-
         layoutPermissions = findViewById(R.id.layoutPermissions)
         tvPermHeader = findViewById(R.id.tvPermHeader)
         btnPermAccessibility = findViewById(R.id.btnPermAccessibility)
@@ -279,9 +275,13 @@ class MainActivity : Activity() {
             .setDuration(220L)
             .start()
 
-        val items = listOf(menuItemApps, menuItemUsage, menuItemRules, menuItemWeb, menuItemLogs, menuItemSettings)
+        val items = listOfNotNull(
+            findViewById(R.id.menuItemProfile),
+            findViewById(R.id.menuItemStudy),
+            menuItemUsage, menuItemRules, menuItemApps, menuItemWeb, menuItemLogs, menuItemSettings
+        )
         items.forEachIndexed { idx, item ->
-            val targetAlpha = if (item == menuItemSettings) 0.5f else 1f
+            val targetAlpha = 1f
             item.alpha = 0f
             item.translationY = -UiUtils.dpToPx(this, 16).toFloat()
             item.animate()
@@ -412,7 +412,12 @@ class MainActivity : Activity() {
             openPageWithSlide(LogsActivity::class.java)
         }
 
-        menuItemSettings.isEnabled = false
+        menuItemSettings.isEnabled = true
+        menuItemSettings.alpha = 1f
+        menuItemSettings.setOnClickListener {
+            closeHamburgerMenu()
+            openPageWithSlide(SettingsActivity::class.java)
+        }
 
         btnManageApps.setOnClickListener { openPageWithSlide(AppsPickerActivity::class.java) }
         btnOpenUsage.setOnClickListener { openPageWithSlide(UsageStatsActivity::class.java) }
@@ -597,7 +602,8 @@ class MainActivity : Activity() {
         tvMenuWeb.text = strings.menuWebBlocker
         tvMenuLogs.text = strings.menuLogs
         tvMenuSettings.text = strings.menuSettings
-        tvMenuSettingsBadge.text = strings.comingSoon
+        findViewById<android.widget.TextView?>(R.id.tvMenuProfile)?.text = if (currentLang == "fa") "پروفایل" else "Profile"
+        findViewById<android.widget.TextView?>(R.id.tvMenuStudy)?.text = if (currentLang == "fa") "حالت مطالعه" else "Study Mode"
 
         tvPermHeader.text = strings.permHeader
         btnPermAccessibility.text = strings.permAccessibility

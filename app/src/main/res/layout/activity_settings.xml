@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settingsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_obsidian_glow"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="16dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:id="@+id/tvSettingsTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Settings"
+            android:textColor="#FFF8FAFC"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+        <TextView
+            android:id="@+id/tvSettingsSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="14dp"
+            android:text="Language &amp; preferences"
+            android:textColor="#FF94A3B8"
+            android:textSize="13sp" />
+
+        <!-- Language -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
+            <TextView
+                android:id="@+id/tvLangHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Language"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="42dp"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/btnLangEn"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_chip_active"
+                    android:gravity="center"
+                    android:text="English"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/btnLangFa"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_chip"
+                    android:gravity="center"
+                    android:text="فارسی"
+                    android:textColor="#FFCBD5E1"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Coming soon -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="14dp">
+            <TextView
+                android:id="@+id/tvSoonHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="More options"
+                android:textColor="#FFFFFFFF"
+                android:textSize="15.5sp"
+                android:textStyle="bold" />
+
+            <LinearLayout android:id="@+id/rowSoonNotifications" android:layout_width="match_parent" android:layout_height="48dp" android:alpha="0.55" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@+id/tvSoonNotifications" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Notification style" android:textColor="#CBD5E1" android:textSize="14sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/rowSoonSounds" android:layout_width="match_parent" android:layout_height="48dp" android:alpha="0.55" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@+id/tvSoonSounds" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Focus sounds" android:textColor="#CBD5E1" android:textSize="14sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/rowSoonBackup" android:layout_width="match_parent" android:layout_height="48dp" android:alpha="0.55" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@+id/tvSoonBackup" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cloud backup" android:textColor="#CBD5E1" android:textSize="14sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/rowSoonWidgets" android:layout_width="match_parent" android:layout_height="48dp" android:alpha="0.55" android:gravity="center_vertical" android:orientation="horizontal">
+                <TextView android:id="@+id/tvSoonWidgets" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Home widgets" android:textColor="#CBD5E1" android:textSize="14sp" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
