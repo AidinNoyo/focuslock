@@ -18,7 +18,8 @@ data class StudySession(
     val subjectName: String,
     val colorHex: String,
     val startMillis: Long,
-    val endMillis: Long
+    val endMillis: Long,
+    val isLive: Boolean = false
 ) {
     val durationMillis: Long get() = (endMillis - startMillis).coerceAtLeast(0L)
 }
@@ -31,6 +32,7 @@ object StudyManager {
     private const val KEY_SESSIONS = "sessions_json"
     private const val KEY_ACTIVE_START = "active_study_start_ms"
     private const val KEY_ACTIVE_SUBJ = "active_study_subj_id"
+    private const val KEY_ACTIVE_ID = "active_study_session_id"
 
     val COLOR_PALETTE = listOf(
         "#10B981", "#06B6D4", "#3B82F6", "#8B5CF6",
@@ -76,9 +78,7 @@ object StudyManager {
         }
         prefs(context).edit().putString(KEY_SUBJECTS, arr.toString()).apply()
         val sel = getSelectedSubjectId(context)
-        if (sel != null && list.none { it.id == sel }) {
-            setSelectedSubjectId(context, null)
-        }
+        if (sel != null && list.none { it.id == sel }) setSelectedSubjectId(context, null)
     }
 
     fun getSessions(context: Context): List<StudySession> {
@@ -93,7 +93,8 @@ object StudyManager {
                     o.getString("subjectName"),
                     o.optString("color", "#10B981"),
                     o.getLong("start"),
-                    o.getLong("end")
+                    o.getLong("end"),
+                    isLive = false
                 )
             }.sortedBy { it.startMillis }
         } catch (_: Exception) { emptyList() }
@@ -101,7 +102,7 @@ object StudyManager {
 
     fun saveSessions(context: Context, list: List<StudySession>) {
         val arr = JSONArray()
-        list.forEach { s ->
+        list.filter { !it.isLive }.forEach { s ->
             arr.put(JSONObject().apply {
                 put("id", s.id)
                 put("subjectId", s.subjectId)
@@ -118,6 +119,26 @@ object StudyManager {
         saveSessions(context, getSessions(context).filterNot { it.id == sessionId })
     }
 
+    /** Active in-progress study block (end = now). Null if none. */
+    fun getLiveSession(context: Context): StudySession? {
+        val p = prefs(context)
+        val start = p.getLong(KEY_ACTIVE_START, 0L)
+        if (start <= 0L) return null
+        // Only count as live while focus timer is running
+        if (!isFocusRunning(context)) return null
+        val subjId = p.getString(KEY_ACTIVE_SUBJ, null) ?: return null
+        val subj = getSubjects(context).firstOrNull { it.id == subjId } ?: return null
+        val id = p.getString(KEY_ACTIVE_ID, null) ?: "live"
+        return StudySession(id, subj.id, subj.name, subj.colorHex, start, System.currentTimeMillis(), isLive = true)
+    }
+
+    /** Completed sessions + current live session (for charts/timeline). */
+    fun getSessionsWithLive(context: Context): List<StudySession> {
+        val base = getSessions(context)
+        val live = getLiveSession(context) ?: return base
+        return (base + live).sortedBy { it.startMillis }
+    }
+
     fun beginActiveSessionIfIdle(context: Context) {
         val p = prefs(context)
         if (p.getLong(KEY_ACTIVE_START, 0L) > 0L) return
@@ -127,6 +148,7 @@ object StudyManager {
         p.edit()
             .putLong(KEY_ACTIVE_START, System.currentTimeMillis())
             .putString(KEY_ACTIVE_SUBJ, subjId)
+            .putString(KEY_ACTIVE_ID, UUID.randomUUID().toString())
             .apply()
     }
 
@@ -136,14 +158,15 @@ object StudyManager {
         val p = prefs(context)
         val start = p.getLong(KEY_ACTIVE_START, 0L)
         val subjId = p.getString(KEY_ACTIVE_SUBJ, null)
+        val sid = p.getString(KEY_ACTIVE_ID, null) ?: UUID.randomUUID().toString()
         if (start <= 0L) return
-        p.edit().remove(KEY_ACTIVE_START).remove(KEY_ACTIVE_SUBJ).apply()
+        p.edit().remove(KEY_ACTIVE_START).remove(KEY_ACTIVE_SUBJ).remove(KEY_ACTIVE_ID).apply()
         if (subjId.isNullOrBlank()) return
         val end = System.currentTimeMillis()
         if (end - start < 5000L) return
         val subj = getSubjects(context).firstOrNull { it.id == subjId } ?: return
         val list = getSessions(context).toMutableList()
-        list.add(StudySession(UUID.randomUUID().toString(), subj.id, subj.name, subj.colorHex, start, end))
+        list.add(StudySession(sid, subj.id, subj.name, subj.colorHex, start, end, isLive = false))
         saveSessions(context, list)
     }
 
@@ -154,7 +177,8 @@ object StudyManager {
         }
         val dayStart = cal.timeInMillis
         val dayEnd = dayStart + 86_400_000L
-        return getSessions(context).sumOf { s ->
+        // Include live session so counter ticks while timer runs
+        return getSessionsWithLive(context).sumOf { s ->
             val a = maxOf(s.startMillis, dayStart)
             val b = minOf(s.endMillis, dayEnd)
             (b - a).coerceAtLeast(0L)

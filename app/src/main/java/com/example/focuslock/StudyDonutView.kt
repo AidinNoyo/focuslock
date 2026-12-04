@@ -21,6 +21,8 @@ class StudyDonutView @JvmOverloads constructor(
     private var centerText = "0m"
     private var subText = "Study"
     private var animFraction = 1f
+    private var hasLoadedOnce = false
+    private var animator: ValueAnimator? = null
 
     private val rect = RectF()
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -29,7 +31,7 @@ class StudyDonutView @JvmOverloads constructor(
     }
     private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
+        strokeCap = Paint.Cap.BUTT
     }
     private val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -42,14 +44,37 @@ class StudyDonutView @JvmOverloads constructor(
     }
 
     fun setData(newSlices: List<Slice>, totalLabel: String, subtitle: String) {
-        slices = newSlices.filter { it.millis > 0L }
+        val filtered = newSlices.filter { it.millis > 0L }
+        val sameStructure = filtered.size == slices.size &&
+            filtered.zip(slices).all { (a, b) -> a.label == b.label && a.colorInt == b.colorInt }
+
         centerText = totalLabel
         subText = subtitle
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 520L
-            interpolator = DecelerateInterpolator()
-            addUpdateListener { animFraction = it.animatedValue as Float; invalidate() }
-            start()
+        slices = filtered
+
+        if (!hasLoadedOnce) {
+            hasLoadedOnce = true
+            animFraction = 0f
+            animator?.cancel()
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 560L
+                interpolator = DecelerateInterpolator()
+                addUpdateListener {
+                    animFraction = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
+            return
+        }
+
+        // After first load: no replay animation — only quiet redraw
+        animFraction = 1f
+        animator?.cancel()
+        invalidate()
+        // sameStructure unused but kept for future morph if needed
+        if (!sameStructure) {
+            // still no intro animation; just draw new slices fully
         }
     }
 
@@ -70,11 +95,11 @@ class StudyDonutView @JvmOverloads constructor(
 
         val total = slices.sumOf { it.millis }.toFloat()
         if (total > 0f) {
-            val gap = if (slices.size > 1) 4f else 0f
+            val gap = if (slices.size > 1) 3f else 0f
             var start = -90f
             slices.forEach { s ->
                 val fullSweep = (s.millis / total) * 360f * animFraction
-                val drawSweep = (fullSweep - gap).coerceAtLeast(1.5f)
+                val drawSweep = (fullSweep - gap).coerceAtLeast(1.2f)
                 arcPaint.color = s.colorInt
                 canvas.drawArc(rect, start + gap / 2f, drawSweep, false, arcPaint)
                 start += fullSweep
