@@ -11,6 +11,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.text.InputType
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.GestureDetector
@@ -20,9 +21,12 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.OverScroller
 import android.widget.TextView
+import android.widget.Toast
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.max
@@ -33,6 +37,7 @@ class StudyTimelineView @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     data class Block(
+        val sessionId: String,
         val subjectId: String,
         val label: String,
         val colorInt: Int,
@@ -46,6 +51,7 @@ class StudyTimelineView @JvmOverloads constructor(
         val breakFraction: Float,
         val breakSpans: List<Pair<Float, Float>>,
         val isLive: Boolean,
+        var note: String = "",
         var col: Int = 0,
         var left: Float = 0f,
         var top: Float = 0f,
@@ -53,47 +59,76 @@ class StudyTimelineView @JvmOverloads constructor(
         var bottom: Float = 0f
     )
 
+    var onNoteChanged: (() -> Unit)? = null
+
     private var blocks: List<Block> = emptyList()
     private var columns: List<Pair<String, String>> = emptyList()
+    private var columnColors: Map<String, Int> = emptyMap()
     private var dayStartHour = 0
     private var dayEndHour = 24
     private var showNowLine = false
     private var isFa = false
+    private var horizontalTime = false
     private var emptyMsg = "No sessions"
 
     private var hourHeightPx = dp(48f)
+    private var hourWidthPx = dp(52f)
     private val minHourH = dp(24f)
     private val maxHourH = dp(120f)
     private var scrollY = 0f
+    private var scrollX = 0f
+    private var scrollRowY = 0f
+
     private val topPad = dp(18f)
     private val bottomPad = dp(16f)
     private val gutterW = dp(36f)
     private val colGap = dp(3f)
     private val colW = dp(28f)
 
+    private val subjGutterW = dp(94f)
+    private val topAxisH = dp(24f)
+    private val rowH = dp(28f)
+    private val rowGap = dp(8f)
+
     private val scroller = OverScroller(context)
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
-            val focusY = detector.focusY
-            val oldH = hourHeightPx
-            hourHeightPx = (hourHeightPx * detector.scaleFactor).coerceIn(minHourH, maxHourH)
-            scrollY = (scrollY + focusY) * (hourHeightPx / oldH) - focusY
+            if (horizontalTime) {
+                val fx = (detector.focusX - subjGutterW).coerceAtLeast(0f)
+                val oldW = hourWidthPx
+                hourWidthPx = (hourWidthPx * detector.scaleFactor).coerceIn(minHourH, maxHourH)
+                scrollX = (scrollX + fx) * (hourWidthPx / oldW) - fx
+            } else {
+                val focusY = detector.focusY
+                val oldH = hourHeightPx
+                hourHeightPx = (hourHeightPx * detector.scaleFactor).coerceIn(minHourH, maxHourH)
+                scrollY = (scrollY + focusY) * (hourHeightPx / oldH) - focusY
+            }
             clampScroll(); invalidate(); return true
         }
     })
     private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean { scroller.forceFinished(true); return true }
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-            scrollY += dy; clampScroll(); invalidate(); return true
+            if (horizontalTime) {
+                scrollX += dx
+                scrollRowY += dy
+            } else {
+                scrollY += dy
+            }
+            clampScroll(); invalidate(); return true
         }
         override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-            scroller.fling(0, scrollY.toInt(), 0, -vy.toInt(), 0, 0, 0, maxScroll().toInt())
+            if (horizontalTime) {
+                scroller.fling(scrollX.toInt(), scrollRowY.toInt(), -vx.toInt(), -vy.toInt(), 0, maxScrollX().toInt(), 0, maxScrollRowY().toInt())
+            } else {
+                scroller.fling(0, scrollY.toInt(), 0, -vy.toInt(), 0, 0, 0, maxScroll().toInt())
+            }
             postInvalidateOnAnimation(); return true
         }
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            val contentY = e.y + scrollY
             val hit = blocks.lastOrNull { b ->
-                e.x >= b.left && e.x <= b.right && contentY >= b.top && contentY <= b.bottom
+                e.x >= b.left && e.x <= b.right && e.y >= b.top && e.y <= b.bottom
             }
             if (hit != null) {
                 showBlockDetails(hit)
@@ -102,7 +137,11 @@ class StudyTimelineView @JvmOverloads constructor(
             return false
         }
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            hourHeightPx = if (hourHeightPx < dp(56f)) dp(72f) else dp(36f)
+            if (horizontalTime) {
+                hourWidthPx = if (hourWidthPx < dp(56f)) dp(72f) else dp(38f)
+            } else {
+                hourHeightPx = if (hourHeightPx < dp(56f)) dp(72f) else dp(36f)
+            }
             clampScroll(); invalidate(); return true
         }
     })
@@ -127,6 +166,17 @@ class StudyTimelineView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
+    private val rowLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#E2E8F0"); textSize = sp(10f)
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    private val gutterBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#F008110E")
+    }
+    private val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#2434D399"); strokeWidth = dp(1f)
+    }
     private val nowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#34D399"); strokeWidth = dp(1.8f)
     }
@@ -142,9 +192,11 @@ class StudyTimelineView @JvmOverloads constructor(
         dayStartMillis: Long,
         full24h: Boolean,
         isToday: Boolean,
-        persian: Boolean
+        persian: Boolean,
+        horizontal: Boolean = false
     ) {
         isFa = persian
+        horizontalTime = horizontal
         showNowLine = isToday
         emptyMsg = if (persian) "جلسه‌ای ثبت نشده" else "No sessions this day"
         val dayEndMillis = dayStartMillis + 86_400_000L
@@ -183,6 +235,7 @@ class StudyTimelineView @JvmOverloads constructor(
                 c1.get(Calendar.HOUR_OF_DAY), c1.get(Calendar.MINUTE), eh, em
             )
             Block(
+                sessionId = s.id,
                 subjectId = s.subjectId,
                 label = s.subjectName,
                 colorInt = solid,
@@ -195,15 +248,21 @@ class StudyTimelineView @JvmOverloads constructor(
                 hasBreaks = breakMs > 0L,
                 breakFraction = if (totalMs > 0L) (breakMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f) else 0f,
                 breakSpans = breakSpans,
-                isLive = s.isLive
+                isLive = s.isLive,
+                note = s.note
             )
         }
 
         val order = LinkedHashMap<String, String>()
+        val colorMap = LinkedHashMap<String, Int>()
         parsed.sortedBy { it.startMin }.forEach { b ->
-            if (!order.containsKey(b.subjectId)) order[b.subjectId] = b.label
+            if (!order.containsKey(b.subjectId)) {
+                order[b.subjectId] = b.label
+                colorMap[b.subjectId] = b.colorInt
+            }
         }
         columns = order.entries.map { it.key to it.value }
+        columnColors = colorMap
         val indexOf = columns.mapIndexed { i, p -> p.first to i }.toMap()
         parsed.forEach { it.col = indexOf[it.subjectId] ?: 0 }
         blocks = parsed
@@ -223,7 +282,21 @@ class StudyTimelineView @JvmOverloads constructor(
 
     private fun contentHeight(): Float = topPad + (dayEndHour - dayStartHour) * hourHeightPx + bottomPad
     private fun maxScroll(): Float = max(0f, contentHeight() - height)
-    private fun clampScroll() { scrollY = scrollY.coerceIn(0f, maxScroll()) }
+
+    private fun chartViewWidth(): Float = max(1f, width.toFloat() - subjGutterW - dp(6f))
+    private fun contentWidthH(): Float = dp(10f) + (dayEndHour - dayStartHour) * hourWidthPx + dp(18f)
+    private fun maxScrollX(): Float = max(0f, contentWidthH() - chartViewWidth())
+    private fun maxScrollRowY(): Float {
+        val avail = max(1f, height.toFloat() - topAxisH - dp(8f))
+        val total = dp(8f) + columns.size * (rowH + rowGap) + dp(8f)
+        return max(0f, total - avail)
+    }
+
+    private fun clampScroll() {
+        scrollY = scrollY.coerceIn(0f, maxScroll())
+        scrollX = scrollX.coerceIn(0f, maxScrollX())
+        scrollRowY = scrollRowY.coerceIn(0f, maxScrollRowY())
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
@@ -239,7 +312,12 @@ class StudyTimelineView @JvmOverloads constructor(
 
     override fun computeScroll() {
         if (scroller.computeScrollOffset()) {
-            scrollY = scroller.currY.toFloat()
+            if (horizontalTime) {
+                scrollX = scroller.currX.toFloat()
+                scrollRowY = scroller.currY.toFloat()
+            } else {
+                scrollY = scroller.currY.toFloat()
+            }
             clampScroll()
             postInvalidateOnAnimation()
         }
@@ -259,13 +337,20 @@ class StudyTimelineView @JvmOverloads constructor(
         super.onDraw(canvas)
         val w = width.toFloat()
         if (w <= 0f || height <= 0) return
+        if (horizontalTime) {
+            drawHorizontal(canvas, w)
+        } else {
+            drawVertical(canvas, w)
+        }
+    }
+
+    private fun drawVertical(canvas: Canvas, w: Float) {
         canvas.save()
         canvas.translate(0f, -scrollY)
 
         val rtl = isFa || layoutDirection == LAYOUT_DIRECTION_RTL
         val trackLeft = if (rtl) dp(6f) else gutterW + dp(2f)
         val trackRight = if (rtl) w - gutterW - dp(2f) else w - dp(6f)
-
         hourTextPaint.textAlign = if (rtl) Paint.Align.LEFT else Paint.Align.RIGHT
         val labelX = if (rtl) w - gutterW + dp(4f) else gutterW - dp(4f)
 
@@ -298,7 +383,10 @@ class StudyTimelineView @JvmOverloads constructor(
             }
             val right = left + colW
 
-            b.left = left; b.top = y1; b.right = right; b.bottom = y2
+            b.left = left
+            b.top = y1 - scrollY
+            b.right = right
+            b.bottom = y2 - scrollY
 
             rect.set(left, y1 + dp(0.5f), right, y2 - dp(0.5f))
             boxFillPaint.color = b.colorInt
@@ -358,6 +446,125 @@ class StudyTimelineView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    private fun drawHorizontal(canvas: Canvas, w: Float) {
+        val h = height.toFloat()
+        val chartLeft = subjGutterW
+        val chartRight = w - dp(6f)
+        val chartTop = topAxisH
+        val chartBottom = h - dp(4f)
+        val leftXPad = chartLeft + dp(10f)
+
+        val startOffsetMin = dayStartHour * 60f
+        val pxPerMin = hourWidthPx / 60f
+
+        hourTextPaint.textAlign = Paint.Align.CENTER
+
+        // 1. Hour axis + vertical grid lines
+        canvas.save()
+        canvas.clipRect(chartLeft, 0f, chartRight, chartBottom)
+        canvas.translate(-scrollX, 0f)
+        for (hr in dayStartHour..dayEndHour) {
+            val x = leftXPad + (hr - dayStartHour) * hourWidthPx
+            canvas.drawLine(x, chartTop, x, chartBottom, gridPaint)
+            canvas.drawText(String.format(Locale.US, "%02d", hr), x, chartTop - dp(6f), hourTextPaint)
+            if (hourWidthPx >= dp(56f) && hr < dayEndHour) {
+                for (q in 1..3) {
+                    val mx = x + q * (hourWidthPx / 4f)
+                    canvas.drawLine(mx, chartTop, mx, chartBottom, minorGridPaint)
+                }
+            }
+        }
+        canvas.restore()
+
+        // 2. Subject row grid + horizontal blocks
+        canvas.save()
+        canvas.clipRect(chartLeft, chartTop, chartRight, chartBottom)
+        canvas.translate(-scrollX, -scrollRowY)
+
+        columns.forEachIndexed { idx, _ ->
+            val ry = chartTop + dp(8f) + idx * (rowH + rowGap) + rowH / 2f
+            canvas.drawLine(leftXPad, ry, leftXPad + (dayEndHour - dayStartHour) * hourWidthPx, ry, minorGridPaint)
+        }
+
+        val minBlockW = dp(12f)
+        val corner = dp(1.5f)
+        blocks.forEach { b ->
+            val x1 = leftXPad + (b.startMin - startOffsetMin) * pxPerMin
+            val rawX2 = leftXPad + (b.endMin - startOffsetMin) * pxPerMin
+            val x2 = max(rawX2, x1 + minBlockW)
+
+            val top = chartTop + dp(8f) + b.col * (rowH + rowGap)
+            val bottom = top + rowH
+
+            b.left = max(chartLeft, x1 - scrollX)
+            b.right = min(chartRight, x2 - scrollX)
+            b.top = max(chartTop, top - scrollRowY)
+            b.bottom = min(chartBottom, bottom - scrollRowY)
+
+            rect.set(x1 + dp(0.5f), top, x2 - dp(0.5f), bottom)
+            boxFillPaint.color = b.colorInt
+            canvas.drawRoundRect(rect, corner, corner, boxFillPaint)
+
+            if (b.breakSpans.isNotEmpty()) {
+                val rawSpan = max(0.001f, rawX2 - x1)
+                val visSpan = rect.width()
+                val scale = visSpan / rawSpan
+                clipPath.reset()
+                clipPath.addRoundRect(rect, corner, corner, Path.Direction.CW)
+                canvas.save()
+                canvas.clipPath(clipPath)
+                b.breakSpans.forEach { (bsMin, beMin) ->
+                    val rawBx1 = leftXPad + (bsMin - startOffsetMin) * pxPerMin
+                    val rawBx2 = leftXPad + (beMin - startOffsetMin) * pxPerMin
+                    val bx1 = rect.left + (rawBx1 - x1) * scale
+                    val bx2 = max(bx1 + dp(2f), rect.left + (rawBx2 - x1) * scale)
+                    breakRect.set(
+                        bx1.coerceIn(rect.left, rect.right),
+                        rect.top,
+                        bx2.coerceIn(rect.left, rect.right),
+                        rect.bottom
+                    )
+                    canvas.drawRect(breakRect, breakFillPaint)
+                }
+                canvas.restore()
+            }
+        }
+
+        if (showNowLine) {
+            val now = Calendar.getInstance()
+            val nowMin = now.get(Calendar.HOUR_OF_DAY) * 60f + now.get(Calendar.MINUTE) + now.get(Calendar.SECOND) / 60f
+            if (nowMin >= startOffsetMin && nowMin <= dayEndHour * 60f) {
+                val nx = leftXPad + (nowMin - startOffsetMin) * pxPerMin
+                canvas.drawLine(nx, chartTop + scrollRowY, nx, chartBottom + scrollRowY, nowPaint)
+                canvas.drawCircle(nx, chartTop + scrollRowY + dp(3.5f), dp(3.5f), nowPaint)
+            }
+        }
+        canvas.restore()
+
+        // 3. Pinned Subject Labels Column
+        canvas.drawRect(0f, 0f, chartLeft, h, gutterBgPaint)
+        canvas.drawLine(chartLeft, chartTop, chartLeft, chartBottom, dividerPaint)
+
+        canvas.save()
+        canvas.clipRect(0f, chartTop, chartLeft, chartBottom)
+        canvas.translate(0f, -scrollRowY)
+        rowLabelPaint.textAlign = Paint.Align.LEFT
+        columns.forEachIndexed { idx, (sid, name) ->
+            val top = chartTop + dp(8f) + idx * (rowH + rowGap)
+            val cy = top + rowH / 2f
+            val dotCol = columnColors[sid] ?: Color.parseColor("#10B981")
+            boxFillPaint.color = dotCol
+            canvas.drawCircle(dp(7f), cy, dp(3.2f), boxFillPaint)
+            val label = if (name.length <= 12) name else name.take(11) + "…"
+            canvas.drawText(label, dp(14f), cy + dp(3.5f), rowLabelPaint)
+        }
+        canvas.restore()
+
+        if (blocks.isEmpty()) {
+            canvas.drawText(emptyMsg, (chartLeft + chartRight) / 2f, chartTop + dp(48f), emptyPaint)
+        }
+    }
+
     private fun showBlockDetails(b: Block) {
         val d = Dialog(context)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -393,7 +600,7 @@ class StudyTimelineView @JvmOverloads constructor(
                 text = "$k:  $v"
                 setTextColor(Color.parseColor(valueColor)); textSize = 13.5f
                 if (bold) setTypeface(null, Typeface.BOLD)
-                setPadding(0, dpInt(6), 0, 0)
+                setPadding(0, dpInt(5), 0, 0)
             })
         }
         row(if (isFa) "شروع" else "Start", b.timeRange.substringBefore("–").trim().ifEmpty { b.timeRange.substringBefore("-").trim() })
@@ -403,17 +610,65 @@ class StudyTimelineView @JvmOverloads constructor(
         row(if (isFa) "استراحت (Break)" else "Break Time", b.breakDurLabel, "#94A3B8", bold = true)
 
         card.addView(TextView(context).apply {
+            text = if (isFa) "یادداشت شخصی (Self Note)" else "Self Note"
+            setTextColor(Color.parseColor("#94A3B8")); textSize = 12f; setTypeface(null, Typeface.BOLD)
+            setPadding(0, dpInt(12), 0, dpInt(6))
+        })
+
+        val noteEt = EditText(context).apply {
+            setText(b.note)
+            hint = if (isFa) "یادداشتی درباره این مطالعه بنویسید..." else "Write a note about this study session..."
+            setHintTextColor(Color.parseColor("#64748B"))
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 2
+            maxLines = 5
+            gravity = Gravity.TOP or Gravity.START
+            setBackgroundResource(R.drawable.bg_search_bar)
+            setPadding(dpInt(12), dpInt(10), dpInt(12), dpInt(10))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        card.addView(noteEt)
+
+        val btnRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dpInt(14) }
+        }
+        btnRow.addView(TextView(context).apply {
             text = if (isFa) "بستن" else "Close"
-            setTextColor(Color.parseColor("#34D399")); textSize = 14f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#94A3B8")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dpInt(14), 0, 0)
+            setBackgroundResource(R.drawable.bg_chip)
+            setPadding(dpInt(14), dpInt(10), dpInt(14), dpInt(10))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dpInt(8) }
             setOnClickListener { d.dismiss() }
         })
+        btnRow.addView(TextView(context).apply {
+            text = if (isFa) "ذخیره یادداشت" else "Save Note"
+            setTextColor(Color.parseColor("#04120D")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setBackgroundResource(R.drawable.bg_btn_emerald)
+            setPadding(dpInt(14), dpInt(10), dpInt(14), dpInt(10))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.3f)
+            setOnClickListener {
+                val txt = noteEt.text.toString().trim()
+                StudyManager.updateSessionNote(context, b.sessionId, txt, b.isLive)
+                b.note = txt
+                onNoteChanged?.invoke()
+                Toast.makeText(context, if (isFa) "یادداشت ذخیره شد" else "Note saved", Toast.LENGTH_SHORT).show()
+                d.dismiss()
+            }
+        })
+        card.addView(btnRow)
+
         d.setContentView(card)
         d.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            val w = (resources.displayMetrics.widthPixels * 0.82f).toInt().coerceAtMost(dpInt(340))
+            val w = (resources.displayMetrics.widthPixels * 0.86f).toInt().coerceAtMost(dpInt(360))
             setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         d.show()
     }

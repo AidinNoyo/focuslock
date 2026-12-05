@@ -13,6 +13,22 @@ data class StudySubject(
     val colorHex: String
 )
 
+data class PresetCourse(
+    val key: String,
+    val name: String,
+    val colorHex: String,
+    val enabled: Boolean = true
+)
+
+data class StudyPreset(
+    val id: String,
+    val titleFa: String,
+    val titleEn: String,
+    val descFa: String,
+    val descEn: String,
+    val courses: List<PresetCourse>
+)
+
 data class BreakInterval(
     val startMillis: Long,
     val endMillis: Long,
@@ -29,7 +45,8 @@ data class StudySession(
     val startMillis: Long,
     val endMillis: Long,
     val isLive: Boolean = false,
-    val breaks: List<BreakInterval> = emptyList()
+    val breaks: List<BreakInterval> = emptyList(),
+    val note: String = ""
 ) {
     val durationMillis: Long get() = (endMillis - startMillis).coerceAtLeast(0L)
 
@@ -60,15 +77,85 @@ object StudyManager {
     private const val KEY_SUBJECTS = "subjects_json"
     private const val KEY_SESSIONS = "sessions_json"
     private const val KEY_CUSTOM_COLORS = "custom_colors_json"
+    private const val KEY_TIMELINE_HORIZONTAL = "timeline_horizontal"
+    private const val KEY_ACTIVE_PRESETS = "active_presets_json"
+    private const val KEY_PRESET_OVERRIDES = "preset_overrides_json"
     private const val KEY_ACTIVE_START = "active_study_start_ms"
     private const val KEY_ACTIVE_SUBJ = "active_study_subj_id"
     private const val KEY_ACTIVE_ID = "active_study_session_id"
     private const val KEY_ACTIVE_BREAKS = "active_study_breaks_json"
     private const val KEY_ACTIVE_BREAK_START = "active_study_break_start_ms"
+    private const val KEY_ACTIVE_NOTE = "active_study_note"
 
     val COLOR_PALETTE = listOf(
         "#10B981", "#06B6D4", "#3B82F6", "#8B5CF6",
         "#EC4899", "#F59E0B", "#EF4444", "#84CC16"
+    )
+
+    private val DEFAULT_PRESETS = listOf(
+        StudyPreset(
+            id = "math12",
+            titleFa = "ریاضی و فیزیک (دوازدهم ایران)",
+            titleEn = "Math & Physics (12th Grade Iran)",
+            descFa = "حسابان، هندسه، گسسته، فیزیک، شیمی و عمومی‌ها",
+            descEn = "Calculus, Geometry, Discrete Math, Physics, Chemistry & General",
+            courses = listOf(
+                PresetCourse("hesaban2", "حسابان ۲", "#10B981"),
+                PresetCourse("hendese3", "هندسه ۳", "#06B6D4"),
+                PresetCourse("gosaste", "ریاضیات گسسته", "#3B82F6"),
+                PresetCourse("fizik3", "فیزیک ۳", "#8B5CF6"),
+                PresetCourse("shimi3", "شیمی ۳", "#EC4899"),
+                PresetCourse("farsi3", "فارسی ۳", "#F59E0B"),
+                PresetCourse("arabi3", "عربی ۳", "#14B8A6"),
+                PresetCourse("zaban3", "زبان انگلیسی ۳", "#6366F1"),
+                PresetCourse("dini3", "دین و زندگی ۳", "#84CC16"),
+                PresetCourse("hoviyat", "هویت اجتماعی", "#F97316"),
+                PresetCourse("salamat", "سلامت و بهداشت", "#0EA5E9"),
+                PresetCourse("negaresh3", "نگارش ۳", "#A855F7")
+            )
+        ),
+        StudyPreset(
+            id = "exp12",
+            titleFa = "علوم تجربی (دوازدهم ایران)",
+            titleEn = "Experimental Sciences (12th Grade Iran)",
+            descFa = "زیست‌شناسی، فیزیک، شیمی، ریاضی و عمومی‌ها",
+            descEn = "Biology, Physics, Chemistry, Math & General",
+            courses = listOf(
+                PresetCourse("zist3", "زیست‌شناسی ۳", "#10B981"),
+                PresetCourse("fizik3", "فیزیک ۳", "#8B5CF6"),
+                PresetCourse("shimi3", "شیمی ۳", "#EC4899"),
+                PresetCourse("riazi3", "ریاضی ۳", "#3B82F6"),
+                PresetCourse("farsi3", "فارسی ۳", "#F59E0B"),
+                PresetCourse("arabi3", "عربی ۳", "#14B8A6"),
+                PresetCourse("zaban3", "زبان انگلیسی ۳", "#6366F1"),
+                PresetCourse("dini3", "دین و زندگی ۳", "#84CC16"),
+                PresetCourse("hoviyat", "هویت اجتماعی", "#F97316"),
+                PresetCourse("salamat", "سلامت و بهداشت", "#0EA5E9"),
+                PresetCourse("negaresh3", "نگارش ۳", "#A855F7")
+            )
+        ),
+        StudyPreset(
+            id = "hum12",
+            titleFa = "علوم انسانی (دوازدهم ایران)",
+            titleEn = "Humanities (12th Grade Iran)",
+            descFa = "فنون ادبی، عربی، فلسفه، جامعه‌شناسی، ریاضی و تاریخ",
+            descEn = "Literature, Arabic, Philosophy, Sociology, Math & History",
+            courses = listOf(
+                PresetCourse("fonoon3", "علوم و فنون ادبی ۳", "#F59E0B"),
+                PresetCourse("arabi3_hum", "عربی ۳ (تخصصی)", "#14B8A6"),
+                PresetCourse("riazi_amar3", "ریاضی و آمار ۳", "#3B82F6"),
+                PresetCourse("falsafe2", "فلسفه ۲", "#8B5CF6"),
+                PresetCourse("jamee3", "جامعه‌شناسی ۳", "#EC4899"),
+                PresetCourse("tarikh3", "تاریخ ۳", "#F97316"),
+                PresetCourse("joghrafia3", "جغرافیا ۳", "#06B6D4"),
+                PresetCourse("farsi3", "فارسی ۳", "#10B981"),
+                PresetCourse("zaban3", "زبان انگلیسی ۳", "#6366F1"),
+                PresetCourse("dini3", "دین و زندگی ۳", "#84CC16"),
+                PresetCourse("hoviyat", "هویت اجتماعی", "#FB7185"),
+                PresetCourse("salamat", "سلامت و بهداشت", "#0EA5E9"),
+                PresetCourse("negaresh3", "نگارش ۳", "#A855F7")
+            )
+        )
     )
 
     fun isPersian(context: Context): Boolean = FocusStateManager.getLanguage(context) == "fa"
@@ -83,6 +170,12 @@ object StudyManager {
         if (!enabled) {
             finalizeActiveSession(context)
         }
+    }
+
+    fun isTimelineHorizontal(context: Context): Boolean = prefs(context).getBoolean(KEY_TIMELINE_HORIZONTAL, false)
+
+    fun setTimelineHorizontal(context: Context, horizontal: Boolean) {
+        prefs(context).edit().putBoolean(KEY_TIMELINE_HORIZONTAL, horizontal).apply()
     }
 
     fun getSelectedSubjectId(context: Context): String? = prefs(context).getString(KEY_SELECTED, null)
@@ -157,6 +250,93 @@ object StudyManager {
         if (sel != null && list.none { it.id == sel }) setSelectedSubjectId(context, null)
     }
 
+    // --- Presets Management ---
+    private fun presetSubjectId(presetId: String, courseKey: String): String = "preset_${presetId}__${courseKey}"
+
+    private fun getPresetOverridesJson(context: Context): JSONObject {
+        val raw = prefs(context).getString(KEY_PRESET_OVERRIDES, null) ?: return JSONObject()
+        return try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
+    }
+
+    fun getPresets(context: Context): List<StudyPreset> {
+        val overrides = getPresetOverridesJson(context)
+        return DEFAULT_PRESETS.map { base ->
+            val arr = overrides.optJSONArray(base.id)
+            if (arr == null) {
+                base
+            } else {
+                val parsed = (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val k = o.optString("key", "").trim()
+                    val n = o.optString("name", "").trim()
+                    val c = o.optString("color", "#10B981").trim()
+                    val e = o.optBoolean("enabled", true)
+                    if (k.isEmpty() || n.isEmpty()) null else PresetCourse(k, n, c, e)
+                }
+                base.copy(courses = parsed)
+            }
+        }
+    }
+
+    fun getActivePresetIds(context: Context): Set<String> {
+        val raw = prefs(context).getString(KEY_ACTIVE_PRESETS, null) ?: return emptySet()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i -> arr.optString(i, "").takeIf { it.isNotEmpty() } }.toSet()
+        } catch (_: Exception) { emptySet() }
+    }
+
+    fun isPresetEnabled(context: Context, presetId: String): Boolean =
+        getActivePresetIds(context).contains(presetId)
+
+    fun setPresetEnabled(context: Context, presetId: String, enabled: Boolean) {
+        val active = getActivePresetIds(context).toMutableSet()
+        if (enabled) active.add(presetId) else active.remove(presetId)
+        val arr = JSONArray()
+        active.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_ACTIVE_PRESETS, arr.toString()).apply()
+        syncPresetSubjects(context, presetId, enabled)
+    }
+
+    fun savePresetCourses(context: Context, presetId: String, courses: List<PresetCourse>) {
+        val overrides = getPresetOverridesJson(context)
+        val arr = JSONArray()
+        courses.forEach { c ->
+            arr.put(JSONObject().apply {
+                put("key", c.key)
+                put("name", c.name)
+                put("color", c.colorHex)
+                put("enabled", c.enabled)
+            })
+        }
+        overrides.put(presetId, arr)
+        prefs(context).edit().putString(KEY_PRESET_OVERRIDES, overrides.toString()).apply()
+        if (isPresetEnabled(context, presetId)) {
+            syncPresetSubjects(context, presetId, true)
+        }
+    }
+
+    fun resetPresetToDefault(context: Context, presetId: String) {
+        val overrides = getPresetOverridesJson(context)
+        overrides.remove(presetId)
+        prefs(context).edit().putString(KEY_PRESET_OVERRIDES, overrides.toString()).apply()
+        if (isPresetEnabled(context, presetId)) {
+            syncPresetSubjects(context, presetId, true)
+        }
+    }
+
+    private fun syncPresetSubjects(context: Context, presetId: String, enabled: Boolean) {
+        val prefix = "preset_${presetId}__"
+        val current = getSubjects(context).filterNot { it.id.startsWith(prefix) }.toMutableList()
+        if (enabled) {
+            val preset = getPresets(context).firstOrNull { it.id == presetId }
+            preset?.courses?.filter { it.enabled }?.forEach { c ->
+                current.add(StudySubject(presetSubjectId(presetId, c.key), c.name, c.colorHex))
+            }
+        }
+        saveSubjects(context, current)
+    }
+
     private fun parseBreaks(arr: JSONArray?): List<BreakInterval> {
         if (arr == null) return emptyList()
         return (0 until arr.length()).mapNotNull { i ->
@@ -192,7 +372,8 @@ object StudyManager {
                     startMillis = o.getLong("start"),
                     endMillis = o.getLong("end"),
                     isLive = false,
-                    breaks = parseBreaks(o.optJSONArray("breaks"))
+                    breaks = parseBreaks(o.optJSONArray("breaks")),
+                    note = o.optString("note", "")
                 )
             }.sortedBy { it.startMillis }
         } catch (_: Exception) { emptyList() }
@@ -211,9 +392,25 @@ object StudyManager {
                 if (s.breaks.isNotEmpty()) {
                     put("breaks", encodeBreaks(s.breaks))
                 }
+                if (s.note.isNotBlank()) {
+                    put("note", s.note)
+                }
             })
         }
         prefs(context).edit().putString(KEY_SESSIONS, arr.toString()).apply()
+    }
+
+    fun updateSessionNote(context: Context, sessionId: String, note: String, isLive: Boolean = false) {
+        val clean = note.trim()
+        val p = prefs(context)
+        if (isLive || p.getString(KEY_ACTIVE_ID, null) == sessionId) {
+            p.edit().putString(KEY_ACTIVE_NOTE, clean).apply()
+            return
+        }
+        val list = getSessions(context).map { s ->
+            if (s.id == sessionId) s.copy(note = clean) else s
+        }
+        saveSessions(context, list)
     }
 
     fun deleteSession(context: Context, sessionId: String) {
@@ -273,6 +470,7 @@ object StudyManager {
         val subjId = p.getString(KEY_ACTIVE_SUBJ, null) ?: return null
         val subj = getSubjects(context).firstOrNull { it.id == subjId } ?: return null
         val id = p.getString(KEY_ACTIVE_ID, null) ?: "live"
+        val activeNote = p.getString(KEY_ACTIVE_NOTE, "") ?: ""
         val now = System.currentTimeMillis()
 
         val allBreaks = getActiveBreaksInternal(context).toMutableList()
@@ -280,7 +478,7 @@ object StudyManager {
         if (liveBreakStart > 0L && now > liveBreakStart) {
             allBreaks.add(BreakInterval(maxOf(start, liveBreakStart), now, isLive = true))
         }
-        return StudySession(id, subj.id, subj.name, subj.colorHex, start, now, isLive = true, breaks = allBreaks)
+        return StudySession(id, subj.id, subj.name, subj.colorHex, start, now, isLive = true, breaks = allBreaks, note = activeNote)
     }
 
     fun getSessionsWithLive(context: Context): List<StudySession> {
@@ -301,6 +499,7 @@ object StudyManager {
             .putString(KEY_ACTIVE_ID, UUID.randomUUID().toString())
             .remove(KEY_ACTIVE_BREAKS)
             .remove(KEY_ACTIVE_BREAK_START)
+            .remove(KEY_ACTIVE_NOTE)
             .apply()
     }
 
@@ -313,6 +512,7 @@ object StudyManager {
         val sid = p.getString(KEY_ACTIVE_ID, null) ?: UUID.randomUUID().toString()
         val liveBreakStart = p.getLong(KEY_ACTIVE_BREAK_START, 0L)
         val savedBreaks = getActiveBreaksInternal(context).toMutableList()
+        val activeNote = p.getString(KEY_ACTIVE_NOTE, "")?.trim() ?: ""
 
         p.edit()
             .remove(KEY_ACTIVE_START)
@@ -320,6 +520,7 @@ object StudyManager {
             .remove(KEY_ACTIVE_ID)
             .remove(KEY_ACTIVE_BREAKS)
             .remove(KEY_ACTIVE_BREAK_START)
+            .remove(KEY_ACTIVE_NOTE)
             .apply()
 
         if (start <= 0L || subjId.isNullOrBlank()) return
@@ -344,7 +545,7 @@ object StudyManager {
 
         val subj = getSubjects(context).firstOrNull { it.id == subjId } ?: return
         val list = getSessions(context).toMutableList()
-        list.add(StudySession(sid, subj.id, subj.name, subj.colorHex, start, end, isLive = false, breaks = finalBreaks))
+        list.add(StudySession(sid, subj.id, subj.name, subj.colorHex, start, end, isLive = false, breaks = finalBreaks, note = activeNote))
         saveSessions(context, list)
     }
 

@@ -106,10 +106,16 @@ class MainActivity : Activity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastStudyBindKey: String? = null
+    private var lastStudyTickMs: Long = 0L
     private val ticker = object : Runnable {
         override fun run() {
             updateClockAndState()
             updateStats()
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastStudyTickMs >= 1000L) {
+                lastStudyTickMs = nowMs
+                if (FocusStateManager.isRunning(this@MainActivity)) refreshStudyDashboard()
+            }
             handler.postDelayed(this, 250L)
         }
     }
@@ -173,7 +179,7 @@ class MainActivity : Activity() {
             if (FocusStateManager.isRunning(this) && StudyManager.isStudyModeEnabled(this)) {
                 StudyManager.toggleBreak(this)
                 try {
-                    startService(Intent(this, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
+                    FocusTimerService.syncVisibility(this)
                 } catch (_: Exception) {}
                 updateClockAndState()
                 refreshStudyDashboard()
@@ -545,12 +551,7 @@ class MainActivity : Activity() {
                     FocusStateManager.startStopwatch(this, strict)
                 }
                 StudyManager.beginActiveSessionIfIdle(this)
-                val serviceIntent = Intent(this, FocusTimerService::class.java)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    startForegroundService(serviceIntent)
-                } else {
-                    startService(serviceIntent)
-                }
+                FocusTimerService.startForSession(this)
                 try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
             }
             TransitionManager.beginDelayedTransition(cardTimerMain)
@@ -687,12 +688,16 @@ class MainActivity : Activity() {
         val running = FocusStateManager.isRunning(this)
         val activeMode = FocusStateManager.getMode(this)
         if (!running && StudyManager.hasPendingActiveSession(this)) StudyManager.finalizeActiveSession(this)
-        StudyUiHelper.bindDashboardSelector(
-            this,
-            findViewById(R.id.studySubjectSelectorCard),
-            findViewById(R.id.studySelectorChips),
-            findViewById(R.id.tvStudySelectorHint)
-        )
+        val bindKey = "${StudyManager.isStudyModeEnabled(this)}|${StudyManager.getSelectedSubjectId(this)}|$running|${StudyManager.isBreakActive(this)}|${StudyManager.getSubjects(this).size}|$currentLang"
+        if (bindKey != lastStudyBindKey) {
+            lastStudyBindKey = bindKey
+            StudyUiHelper.bindDashboardSelector(
+                this,
+                findViewById(R.id.studySubjectSelectorCard),
+                findViewById(R.id.studySelectorChips),
+                findViewById(R.id.tvStudySelectorHint)
+            )
+        }
 
         btnModeTimer.isEnabled = !running
         btnModeStopwatch.isEnabled = !running
@@ -801,6 +806,7 @@ class MainActivity : Activity() {
         try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
         updatePermissionsBanner()
         updateManageAppsButton()
+        if (FocusStateManager.isRunning(this)) FocusTimerService.syncVisibility(this)
         updateStats()
         updateClockAndState()
         refreshStudyDashboard()

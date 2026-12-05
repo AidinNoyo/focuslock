@@ -299,7 +299,8 @@ object HyperIslandHelper {
         studyModeEnabled: Boolean,
         remainingMs: Long,
         elapsedMs: Long,
-        totalMs: Long
+        totalMs: Long,
+        shouldFloat: Boolean = false
     ) {
         if (!isXiaomiDevice()) return
         try {
@@ -361,7 +362,7 @@ object HyperIslandHelper {
                 } else {
                     put("timerType", 1)
                     put("timerWhen", startMs)
-                    put("timerTotal", startMs)
+                    put("timerTotal", 0L)
                     put("timerSystemCurrent", now)
                 }
             }
@@ -429,13 +430,17 @@ object HyperIslandHelper {
                 .put("business", "focus_timer")
                 .put("ticker", tickerText)
                 .put("updatable", true)
-                .put("enableFloat", false)
+                .put("enableFloat", shouldFloat)
+                .put("islandFirstFloat", false)
                 .put("isShowNotification", true)
                 .put("showSmallIcon", false)
                 .put("smallWindowInfo", JSONObject().put("smallWindowTarget", "${context.packageName}.MainActivity"))
                 .put("highlightInfo", highlightInfo)
                 .put("actions", actionsArr)
                 .put("param_island", paramIsland)
+            if (shouldFloat) {
+                paramV2.put("reopen", true)
+            }
 
             val payload = JSONObject().put("param_v2", paramV2)
 

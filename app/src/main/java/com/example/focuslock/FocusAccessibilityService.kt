@@ -8,13 +8,25 @@ class FocusAccessibilityService : AccessibilityService() {
 
     private var lastLaunchTime = 0L
     private var lastScanTime = 0L
+    private var lastNotifEnsureTime = 0L
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val type = event?.eventType ?: return
         val pkgName = event.packageName?.toString() ?: return
         if (pkgName == packageName) return
 
-        // ۱. بررسی قفل تایمر / کرونومتر / زمان‌بندی / محدودیت مصرف روزانه
+        if (pkgName != "com.android.systemui" && FocusStateManager.isRunning(this)) {
+            val now = System.currentTimeMillis()
+            if (now - lastNotifEnsureTime >= 1500L) {
+                lastNotifEnsureTime = now
+                try {
+                    if (!FocusAppLifecycle.isInsideApp(this) && !FocusTimerService.isNotificationShowing(this)) {
+                        FocusTimerService.ensureForegroundVisible(this)
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
         if (type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val reason = FocusStateManager.checkAppBlockReason(this, pkgName)
             if (reason != null) {
@@ -23,7 +35,6 @@ class FocusAccessibilityService : AccessibilityService() {
             }
         }
 
-        // ۲. بررسی مسدودکننده وب‌سایت و محتوای نامناسب در مرورگرها
         val checkPorn = FocusStateManager.isPornBlockerEnabled(this)
         val blockedSites = FocusStateManager.getActiveBlockedWebsites(this)
         if ((checkPorn || blockedSites.isNotEmpty()) && PornBlocker.isBrowserOrSearchApp(pkgName)) {

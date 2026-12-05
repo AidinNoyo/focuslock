@@ -58,8 +58,7 @@ object WidgetActions {
         return try {
             FocusStateManager.startTimer(ctx, minutes, FocusStateManager.isStrictModeEnabled(ctx))
             StudyManager.beginActiveSessionIfIdle(ctx)
-            val i = Intent(ctx, FocusTimerService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            FocusTimerService.startForSession(ctx)
             true
         } catch (_: Exception) {
             try { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
@@ -78,8 +77,7 @@ object WidgetActions {
         return try {
             FocusStateManager.startStopwatch(ctx, FocusStateManager.isStrictModeEnabled(ctx))
             StudyManager.beginActiveSessionIfIdle(ctx)
-            val i = Intent(ctx, FocusTimerService::class.java)
-            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            FocusTimerService.startForSession(ctx)
             true
         } catch (_: Exception) {
             try { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
@@ -101,14 +99,14 @@ object WidgetActions {
         if (!FocusStateManager.isRunning(ctx) || !StudyManager.isStudyModeEnabled(ctx)) return
         StudyManager.toggleBreak(ctx)
         try {
-            ctx.startService(Intent(ctx, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
+            FocusTimerService.syncVisibility(ctx)
         } catch (_: Exception) {}
     }
 
     fun add5MinSafe(ctx: Context) {
         if (FocusStateManager.extendRunningTimer(ctx, 5)) {
             try {
-                ctx.startService(Intent(ctx, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
+                FocusTimerService.syncVisibility(ctx)
             } catch (_: Exception) {}
         }
     }

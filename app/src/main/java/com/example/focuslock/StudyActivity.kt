@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
-import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -18,6 +18,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -46,6 +47,7 @@ class StudyActivity : Activity() {
     private var rangeMode = 0
     private var dayOffset = 0
     private var full24h = false
+    private var horizontalTime = false
 
     private lateinit var toggleTrack: FrameLayout
     private lateinit var toggleThumb: View
@@ -57,9 +59,14 @@ class StudyActivity : Activity() {
     private val liveHandler = Handler(Looper.getMainLooper())
     private val liveTick = object : Runnable {
         override fun run() {
-            updateTodayPill()
-            renderDonut()
-            if (dayOffset == 0) renderTimeline()
+            if (StudyManager.isFocusRunning(this@StudyActivity)) {
+                updateTodayPill()
+                renderDonut()
+                if (dayOffset == 0) renderTimeline()
+            } else if (StudyManager.hasPendingActiveSession(this@StudyActivity)) {
+                StudyManager.finalizeActiveSession(this@StudyActivity)
+                refreshAll()
+            }
             liveHandler.postDelayed(this, 1000L)
         }
     }
@@ -75,6 +82,9 @@ class StudyActivity : Activity() {
         legendContainer = findViewById(R.id.studyLegendContainer)
         timelineView = findViewById(R.id.studyTimelineView)
         daySessionsList = findViewById(R.id.daySessionsList)
+        horizontalTime = StudyManager.isTimelineHorizontal(this)
+
+        timelineView.onNoteChanged = { renderTimeline() }
 
         toggleTrack.setOnClickListener {
             val next = !StudyManager.isStudyModeEnabled(this)
@@ -82,7 +92,7 @@ class StudyActivity : Activity() {
             if (FocusStateManager.isRunning(this)) {
                 if (next) StudyManager.beginActiveSessionIfIdle(this)
                 try {
-                    startService(Intent(this, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
+                    FocusTimerService.syncVisibility(this)
                 } catch (_: Exception) {}
             }
             try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
@@ -99,6 +109,11 @@ class StudyActivity : Activity() {
         findViewById<View>(R.id.btnPrevDay).setOnClickListener { dayOffset--; renderTimeline() }
         findViewById<View>(R.id.btnNextDay).setOnClickListener { if (dayOffset < 0) { dayOffset++; renderTimeline() } }
         findViewById<View>(R.id.btnToggle24h).setOnClickListener { full24h = !full24h; renderTimeline() }
+        findViewById<View?>(R.id.btnToggleOrientation)?.setOnClickListener {
+            horizontalTime = !horizontalTime
+            StudyManager.setTimelineHorizontal(this, horizontalTime)
+            renderTimeline()
+        }
         refreshAll()
     }
 
@@ -106,7 +121,7 @@ class StudyActivity : Activity() {
         super.onResume()
         refreshAll()
         liveHandler.removeCallbacks(liveTick)
-        liveHandler.post(liveTick)
+        liveHandler.postDelayed(liveTick, 1000L)
     }
 
     override fun onPause() {
@@ -133,6 +148,7 @@ class StudyActivity : Activity() {
 
     private fun refreshAll() {
         isFa = StudyManager.isPersian(this)
+        horizontalTime = StudyManager.isTimelineHorizontal(this)
         window.decorView.layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         findViewById<TextView>(R.id.tvStudyTitle).text = tr("Study Mode", "حالت مطالعه")
         findViewById<TextView>(R.id.tvStudySubtitle).text = tr("Live timeboxing · charts · subjects", "تایم‌باکس زنده · نمودار · دروس")
@@ -242,6 +258,12 @@ class StudyActivity : Activity() {
     }
 
     private fun renderTimeline() {
+        findViewById<TextView?>(R.id.btnToggleOrientation)?.apply {
+            setBackgroundResource(if (horizontalTime) R.drawable.bg_chip_active else R.drawable.bg_chip)
+            setTextColor(if (horizontalTime) Color.WHITE else Color.parseColor("#CBD5E1"))
+            text = if (horizontalTime) tr("⇄ Horizontal", "⇄ افقی") else tr("⇅ Vertical", "⇅ عمودی")
+        }
+
         val btn24 = findViewById<TextView>(R.id.btnToggle24h)
         btn24.setBackgroundResource(if (full24h) R.drawable.bg_chip_active else R.drawable.bg_chip)
         btn24.setTextColor(if (full24h) Color.WHITE else Color.parseColor("#CBD5E1"))
@@ -263,7 +285,7 @@ class StudyActivity : Activity() {
 
         val daySessions = StudyManager.getSessionsWithLive(this)
             .filter { it.endMillis > dayStart && it.startMillis < dayEnd }
-        timelineView.setTimelineData(daySessions, dayStart, full24h, dayOffset == 0, isFa)
+        timelineView.setTimelineData(daySessions, dayStart, full24h, dayOffset == 0, isFa, horizontalTime)
 
         daySessionsList.removeAllViews()
         daySessions.sortedByDescending { it.startMillis }.forEach { s ->
@@ -288,22 +310,95 @@ class StudyActivity : Activity() {
             } else {
                 StudyManager.formatDuration(studyMs, isFa)
             }
-            row.addView(TextView(this).apply {
+            val textCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            textCol.addView(TextView(this).apply {
                 text = "${s.subjectName}$liveTag  ·  ${tFmt.format(Date(s.startMillis))}–$endLabel  ($durText)"
                 setTextColor(if (s.isLive) Color.parseColor("#34D399") else Color.parseColor("#CBD5E1"))
                 textSize = 12f
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
+            if (s.note.isNotBlank()) {
+                textCol.addView(TextView(this).apply {
+                    text = "📝 ${s.note}"
+                    setTextColor(Color.parseColor("#94A3B8"))
+                    textSize = 11f
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(2), 0, 0)
+                })
+            }
+            row.addView(textCol)
             if (!s.isLive) {
                 row.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_trash)
                     setPadding(dp(6), dp(6), dp(6), dp(6))
                     layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
-                    setOnClickListener { StudyManager.deleteSession(this@StudyActivity, s.id); refreshAll() }
+                    setOnClickListener {
+                        showDeleteConfirmDialog(
+                            title = tr("Delete Study Session?", "حذف جلسه مطالعه؟"),
+                            message = tr(
+                                "Are you sure you want to delete \"${s.subjectName}\" ($durText)?",
+                                "آیا از حذف مطالعه «${s.subjectName}» ($durText) مطمئن هستید؟"
+                            )
+                        ) {
+                            StudyManager.deleteSession(this@StudyActivity, s.id)
+                            refreshAll()
+                            try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {}
+                        }
+                    }
                 })
             }
             daySessionsList.addView(row)
         }
+    }
+
+    private fun showDeleteConfirmDialog(title: String, message: String, onConfirm: () -> Unit) {
+        val d = Dialog(this)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_dialog)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+        card.addView(TextView(this).apply {
+            text = title
+            setTextColor(Color.WHITE); textSize = 17f; setTypeface(null, Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = message
+            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f
+            setPadding(0, dp(10), 0, dp(16))
+        })
+        val ft = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END
+        }
+        ft.addView(TextView(this).apply {
+            text = tr("Cancel", "انصراف")
+            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_chip); setPadding(dp(16), dp(9), dp(16), dp(9))
+            setOnClickListener { d.dismiss() }
+        })
+        ft.addView(TextView(this).apply {
+            text = tr("Delete", "حذف")
+            setTextColor(Color.WHITE); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_btn_danger); setPadding(dp(18), dp(9), dp(18), dp(9))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) }
+            setOnClickListener {
+                d.dismiss()
+                onConfirm()
+            }
+        })
+        card.addView(ft)
+        d.setContentView(card)
+        val w = (resources.displayMetrics.widthPixels * 0.86f).toInt().coerceAtMost(dp(380))
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        d.show()
     }
 
     private fun showSubjectSettingsDialog() {
@@ -321,26 +416,110 @@ class StudyActivity : Activity() {
             setTextColor(Color.WHITE); textSize = 18f; setTypeface(null, Typeface.BOLD)
         })
         root.addView(TextView(this).apply {
-            text = tr("Add, edit or remove study subjects", "افزودن، ویرایش یا حذف درس‌ها")
+            text = tr("Manage presets & personal study subjects", "مدیریت پریست‌های آماده و دروس شخصی")
             setTextColor(Color.parseColor("#94A3B8")); textSize = 12f
-            setPadding(0, dp(4), 0, dp(12))
+            setPadding(0, dp(4), 0, dp(10))
         })
 
         val listHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(380))
             addView(listHost)
         }
         root.addView(scroll)
 
         fun rebuildList() {
             listHost.removeAllViews()
+
+            // --- 1. Curriculum Presets Section ---
+            listHost.addView(TextView(this).apply {
+                text = tr("Curriculum Presets (Iran 12th Grade)", "پریست‌های آماده (دوازدهم ایران)")
+                setTextColor(Color.parseColor("#34D399")); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+                setPadding(dp(2), dp(2), dp(2), dp(8))
+            })
+
+            StudyManager.getPresets(this).forEach { preset ->
+                val enabled = StudyManager.isPresetEnabled(this, preset.id)
+                val activeCount = preset.courses.count { it.enabled }
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setBackgroundResource(if (enabled) R.drawable.bg_glass_selected else R.drawable.bg_glass_inner)
+                    setPadding(dp(12), dp(10), dp(10), dp(10))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
+                }
+                val topRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                }
+                val infoCol = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                infoCol.addView(TextView(this).apply {
+                    text = if (isFa) preset.titleFa else preset.titleEn
+                    setTextColor(Color.WHITE); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+                })
+                infoCol.addView(TextView(this).apply {
+                    text = if (isFa) "$activeCount درس · ${preset.descFa}" else "$activeCount subjects · ${preset.descEn}"
+                    setTextColor(Color.parseColor("#94A3B8")); textSize = 11f
+                    maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                    setPadding(0, dp(2), 0, 0)
+                })
+                topRow.addView(infoCol)
+
+                topRow.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_edit)
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(4) }
+                    setOnClickListener {
+                        showPresetEditDialog(preset) {
+                            rebuildList(); refreshAll()
+                            try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {}
+                        }
+                    }
+                })
+
+                topRow.addView(TextView(this).apply {
+                    text = if (enabled) tr("ON ✓", "فعال ✓") else tr("Enable", "فعالسازی")
+                    setTextColor(if (enabled) Color.parseColor("#04120D") else Color.parseColor("#CBD5E1"))
+                    textSize = 11.5f; setTypeface(null, Typeface.BOLD)
+                    setBackgroundResource(if (enabled) R.drawable.bg_btn_emerald else R.drawable.bg_chip)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    setOnClickListener {
+                        StudyManager.setPresetEnabled(this@StudyActivity, preset.id, !enabled)
+                        rebuildList(); refreshAll()
+                        try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {}
+                    }
+                })
+                card.addView(topRow)
+
+                val dotsRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) }
+                }
+                preset.courses.filter { it.enabled }.take(12).forEach { c ->
+                    val dotColor = try { Color.parseColor(c.colorHex) } catch (_: Exception) { Color.parseColor("#10B981") }
+                    dotsRow.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(4) }
+                        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(dotColor) }
+                    })
+                }
+                card.addView(dotsRow)
+                listHost.addView(card)
+            }
+
+            // --- 2. Active Subjects Section ---
+            listHost.addView(TextView(this).apply {
+                text = tr("Active Subjects", "دروس فعال شما")
+                setTextColor(Color.parseColor("#94A3B8")); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+                setPadding(dp(2), dp(8), dp(2), dp(8))
+            })
+
             val subjects = StudyManager.getSubjects(this)
             val sessions = StudyManager.getSessionsWithLive(this)
             if (subjects.isEmpty()) {
                 listHost.addView(TextView(this).apply {
-                    text = tr("No subjects yet.", "هنوز درسی ندارید.")
-                    setTextColor(Color.parseColor("#64748B")); textSize = 13f; setPadding(dp(4), dp(12), dp(4), dp(12))
+                    text = tr("No subjects yet. Enable a preset above or add one below.", "هنوز درسی ندارید. یک پریست فعال کنید یا درس جدید بسازید.")
+                    setTextColor(Color.parseColor("#64748B")); textSize = 12.5f; setPadding(dp(4), dp(8), dp(4), dp(12))
                 })
                 return
             }
@@ -361,7 +540,7 @@ class StudyActivity : Activity() {
                     orientation = LinearLayout.VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
-                textCol.addView(TextView(this).apply { text = subj.name; setTextColor(Color.WHITE); textSize = 14.5f; setTypeface(null, Typeface.BOLD) })
+                textCol.addView(TextView(this).apply { text = subj.name; setTextColor(Color.WHITE); textSize = 14f; setTypeface(null, Typeface.BOLD) })
                 textCol.addView(TextView(this).apply {
                     text = StudyManager.formatDuration(totalMs, isFa)
                     setTextColor(Color.parseColor("#94A3B8")); textSize = 11.5f
@@ -376,9 +555,17 @@ class StudyActivity : Activity() {
                     setImageResource(R.drawable.ic_trash); setPadding(dp(8), dp(8), dp(8), dp(8))
                     layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
                     setOnClickListener {
-                        StudyManager.saveSubjects(this@StudyActivity, StudyManager.getSubjects(this@StudyActivity).filterNot { it.id == subj.id })
-                        rebuildList(); refreshAll()
-                        try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {}
+                        showDeleteConfirmDialog(
+                            title = tr("Delete Subject?", "حذف درس؟"),
+                            message = tr(
+                                "Are you sure you want to delete \"${subj.name}\"?",
+                                "آیا از حذف درس «${subj.name}» مطمئن هستید؟"
+                            )
+                        ) {
+                            StudyManager.saveSubjects(this@StudyActivity, StudyManager.getSubjects(this@StudyActivity).filterNot { it.id == subj.id })
+                            rebuildList(); refreshAll()
+                            try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {}
+                        }
                     }
                 })
                 listHost.addView(row)
@@ -387,7 +574,7 @@ class StudyActivity : Activity() {
         rebuildList()
 
         val addBtn = TextView(this).apply {
-            text = tr("+ Add Subject", "+ افزودن درس")
+            text = tr("+ Add Subject", "+ افزودن درس جدید")
             setTextColor(Color.parseColor("#04120D")); textSize = 14f; setTypeface(null, Typeface.BOLD)
             setBackgroundResource(R.drawable.bg_btn_emerald)
             gravity = Gravity.CENTER
@@ -416,10 +603,193 @@ class StudyActivity : Activity() {
         d.show()
     }
 
-    private fun showSubjectEditDialog(existing: StudySubject?, onDone: () -> Unit) {
+    private fun showPresetEditDialog(preset: StudyPreset, onUpdated: () -> Unit) {
         val d = Dialog(this)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        var chosenColor = (existing?.colorHex ?: StudyManager.COLOR_PALETTE.first()).uppercase(Locale.US)
+        val workingCourses = StudyManager.getPresets(this)
+            .firstOrNull { it.id == preset.id }?.courses?.toMutableList() ?: preset.courses.toMutableList()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_dialog)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+
+        val hdr = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+        }
+        hdr.addView(TextView(this).apply {
+            text = if (isFa) preset.titleFa else preset.titleEn
+            setTextColor(Color.WHITE); textSize = 16f; setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val listHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        lateinit var rebuildCourses: () -> Unit
+        hdr.addView(TextView(this).apply {
+            text = tr("Reset", "پیش‌فرض")
+            setTextColor(Color.parseColor("#F59E0B")); textSize = 11.5f; setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_chip)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+            setOnClickListener {
+                showDeleteConfirmDialog(
+                    title = tr("Reset Preset?", "بازگردانی پریست؟"),
+                    message = tr("Restore default subjects & colors for this preset?", "درس‌ها و رنگ‌های پیش‌فرض این پریست بازگردانی شوند؟")
+                ) {
+                    StudyManager.resetPresetToDefault(this@StudyActivity, preset.id)
+                    workingCourses.clear()
+                    StudyManager.getPresets(this@StudyActivity).firstOrNull { it.id == preset.id }?.courses?.let {
+                        workingCourses.addAll(it)
+                    }
+                    rebuildCourses()
+                    onUpdated()
+                }
+            }
+        })
+        root.addView(hdr)
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(340))
+            addView(listHost)
+        }
+        root.addView(scroll)
+
+        fun persistCourses() {
+            StudyManager.savePresetCourses(this, preset.id, workingCourses)
+            onUpdated()
+        }
+
+        rebuildCourses = {
+            listHost.removeAllViews()
+            workingCourses.forEachIndexed { idx, c ->
+                val col = try { Color.parseColor(c.colorHex) } catch (_: Exception) { Color.parseColor("#10B981") }
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundResource(R.drawable.bg_glass_inner)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) }
+                }
+                val nameTv = TextView(this).apply {
+                    text = c.name
+                    setTextColor(if (c.enabled) Color.WHITE else Color.parseColor("#64748B"))
+                    textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                }
+                row.addView(CheckBox(this).apply {
+                    isChecked = c.enabled; buttonTintList = ColorStateList.valueOf(Color.parseColor("#34D399"))
+                    setOnCheckedChangeListener { _, checked ->
+                        workingCourses[idx] = workingCourses[idx].copy(enabled = checked)
+                        nameTv.setTextColor(if (checked) Color.WHITE else Color.parseColor("#64748B"))
+                        persistCourses()
+                    }
+                })
+                row.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(8) }
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) }
+                })
+                row.addView(nameTv)
+                row.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_edit); setPadding(dp(7), dp(7), dp(7), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+                    setOnClickListener {
+                        val cur = workingCourses[idx]
+                        showCourseEditorDialog(
+                            dialogTitle = tr("Edit Preset Course", "ویرایش درس پریست"),
+                            initialName = cur.name,
+                            initialColor = cur.colorHex
+                        ) { newName, newColor ->
+                            workingCourses[idx] = workingCourses[idx].copy(name = newName, colorHex = newColor)
+                            persistCourses()
+                            rebuildCourses()
+                        }
+                    }
+                })
+                row.addView(ImageView(this).apply {
+                    setImageResource(R.drawable.ic_trash); setPadding(dp(7), dp(7), dp(7), dp(7))
+                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+                    setOnClickListener {
+                        val cur = workingCourses[idx]
+                        showDeleteConfirmDialog(
+                            title = tr("Remove from Preset?", "حذف از پریست؟"),
+                            message = tr("Remove \"${cur.name}\" from this preset?", "درس «${cur.name}» از این پریست حذف شود؟")
+                        ) {
+                            workingCourses.removeAt(idx)
+                            persistCourses()
+                            rebuildCourses()
+                        }
+                    }
+                })
+                listHost.addView(row)
+            }
+        }
+        rebuildCourses()
+
+        root.addView(TextView(this).apply {
+            text = tr("+ Add Course to Preset", "+ افزودن درس به این پریست")
+            setTextColor(Color.parseColor("#04120D")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_btn_emerald)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) }
+            setOnClickListener {
+                showCourseEditorDialog(
+                    dialogTitle = tr("Add Course to Preset", "درس جدید در پریست"),
+                    initialName = "",
+                    initialColor = StudyManager.COLOR_PALETTE.first()
+                ) { newName, newColor ->
+                    val key = "custom_" + UUID.randomUUID().toString().take(8)
+                    workingCourses.add(PresetCourse(key, newName, newColor, true))
+                    persistCourses()
+                    rebuildCourses()
+                }
+            }
+        })
+
+        root.addView(TextView(this).apply {
+            text = tr("Done", "تمام")
+            setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(4))
+            setOnClickListener { d.dismiss() }
+        })
+
+        d.setContentView(root)
+        val w = (resources.displayMetrics.widthPixels * 0.92f).toInt().coerceAtMost(dp(440))
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        d.show()
+    }
+
+    private fun showSubjectEditDialog(existing: StudySubject?, onDone: () -> Unit) {
+        showCourseEditorDialog(
+            dialogTitle = if (existing != null) tr("Edit Subject", "ویرایش درس") else tr("New Subject", "درس جدید"),
+            initialName = existing?.name ?: "",
+            initialColor = existing?.colorHex ?: StudyManager.COLOR_PALETTE.first()
+        ) { nm, chosenColor ->
+            val list = StudyManager.getSubjects(this@StudyActivity).toMutableList()
+            val item = StudySubject(existing?.id ?: UUID.randomUUID().toString(), nm, chosenColor)
+            val idx = list.indexOfFirst { it.id == item.id }
+            if (idx >= 0) list[idx] = item else list.add(item)
+            StudyManager.saveSubjects(this@StudyActivity, list)
+            if (StudyManager.getSelectedSubjectId(this@StudyActivity) == null) StudyManager.setSelectedSubjectId(this@StudyActivity, item.id)
+            onDone()
+        }
+    }
+
+    private fun showCourseEditorDialog(
+        dialogTitle: String,
+        initialName: String,
+        initialColor: String,
+        onSave: (String, String) -> Unit
+    ) {
+        val d = Dialog(this)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        var chosenColor = initialColor.uppercase(Locale.US)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_glass_dialog)
@@ -427,11 +797,11 @@ class StudyActivity : Activity() {
             layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
         card.addView(TextView(this).apply {
-            text = if (existing != null) tr("Edit Subject", "ویرایش درس") else tr("New Subject", "درس جدید")
+            text = dialogTitle
             setTextColor(Color.WHITE); textSize = 18f; setTypeface(null, Typeface.BOLD)
         })
         val et = EditText(this).apply {
-            setText(existing?.name ?: ""); hint = tr("e.g. Physics, Math", "مثلاً فیزیک، ریاضی")
+            setText(initialName); hint = tr("e.g. Physics, Math", "مثلاً فیزیک، ریاضی")
             setHintTextColor(Color.parseColor("#64748B")); setTextColor(Color.WHITE); textSize = 14f; isSingleLine = true
             setBackgroundResource(R.drawable.bg_search_bar)
             setPadding(dp(12), dp(11), dp(12), dp(11))
@@ -472,7 +842,6 @@ class StudyActivity : Activity() {
             }
             val customSet = StudyManager.getCustomColors(this).map { it.uppercase(Locale.US) }.toSet()
 
-            // Items = palette + 1 slot for "+ Custom Picker"
             val totalItems = palette.size + 1
             val cols = 6
             var idx = 0
@@ -519,9 +888,9 @@ class StudyActivity : Activity() {
                             layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(9) }
                             setOnClickListener {
                                 showCustomColorPickerDialog(chosenColor) { pickedHex, saveToPalette ->
-                                    chosenColor = pickedHex.uppercase(Locale.US)
+                                    chosenColor = pickedHex
                                     if (saveToPalette) {
-                                        StudyManager.addCustomColor(this@StudyActivity, chosenColor)
+                                        StudyManager.addCustomColor(this@StudyActivity, pickedHex)
                                     }
                                     rebuildSwatches()
                                 }
@@ -538,11 +907,12 @@ class StudyActivity : Activity() {
 
         val ft = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
         }
         ft.addView(TextView(this).apply {
             text = tr("Cancel", "انصراف"); setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
-            setBackgroundResource(R.drawable.bg_chip); setPadding(dp(16), dp(9), dp(16), dp(9)); setOnClickListener { d.dismiss() }
+            setBackgroundResource(R.drawable.bg_chip); setPadding(dp(16), dp(9), dp(16), dp(9))
+            setOnClickListener { d.dismiss() }
         })
         ft.addView(TextView(this).apply {
             text = tr("Save", "ذخیره"); setTextColor(Color.parseColor("#04120D")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
@@ -554,13 +924,8 @@ class StudyActivity : Activity() {
                     Toast.makeText(this@StudyActivity, tr("Enter a subject name", "نام درس را بنویسید"), Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-                val list = StudyManager.getSubjects(this@StudyActivity).toMutableList()
-                val item = StudySubject(existing?.id ?: UUID.randomUUID().toString(), nm, chosenColor)
-                val idx = list.indexOfFirst { it.id == item.id }
-                if (idx >= 0) list[idx] = item else list.add(item)
-                StudyManager.saveSubjects(this@StudyActivity, list)
-                if (StudyManager.getSelectedSubjectId(this@StudyActivity) == null) StudyManager.setSelectedSubjectId(this@StudyActivity, item.id)
-                d.dismiss(); onDone()
+                d.dismiss()
+                onSave(nm, chosenColor)
             }
         })
         card.addView(ft)
@@ -652,7 +1017,7 @@ class StudyActivity : Activity() {
         root.addView(hueBar)
 
         val saveCheck = CheckBox(this).apply {
-            isChecked = true
+            isChecked = true; buttonTintList = ColorStateList.valueOf(Color.parseColor("#34D399"))
             text = tr("Save to color palette for later", "ذخیره در لیست رنگ‌ها برای استفاده بعدی")
             setTextColor(Color.parseColor("#CBD5E1"))
             textSize = 12.5f
