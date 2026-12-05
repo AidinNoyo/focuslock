@@ -1,9 +1,17 @@
 package com.example.focuslock
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
@@ -12,11 +20,13 @@ import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -75,6 +85,7 @@ class StudyActivity : Activity() {
                     startService(Intent(this, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
                 } catch (_: Exception) {}
             }
+            try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
             syncToggleUi(next, animate = true)
             updateTodayPill()
             renderDonut()
@@ -359,7 +370,7 @@ class StudyActivity : Activity() {
                 row.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_edit); setPadding(dp(8), dp(8), dp(8), dp(8))
                     layoutParams = LinearLayout.LayoutParams(dp(34), dp(34))
-                    setOnClickListener { showSubjectEditDialog(subj) { rebuildList(); refreshAll() } }
+                    setOnClickListener { showSubjectEditDialog(subj) { rebuildList(); refreshAll(); try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {} } }
                 })
                 row.addView(ImageView(this).apply {
                     setImageResource(R.drawable.ic_trash); setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -367,6 +378,7 @@ class StudyActivity : Activity() {
                     setOnClickListener {
                         StudyManager.saveSubjects(this@StudyActivity, StudyManager.getSubjects(this@StudyActivity).filterNot { it.id == subj.id })
                         rebuildList(); refreshAll()
+                        try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {}
                     }
                 })
                 listHost.addView(row)
@@ -381,7 +393,7 @@ class StudyActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(16), dp(12), dp(16), dp(12))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
-            setOnClickListener { showSubjectEditDialog(null) { rebuildList(); refreshAll() } }
+            setOnClickListener { showSubjectEditDialog(null) { rebuildList(); refreshAll(); try { WidgetActions.refreshAll(this@StudyActivity) } catch (_: Exception) {} } }
         }
         root.addView(addBtn)
 
@@ -407,7 +419,7 @@ class StudyActivity : Activity() {
     private fun showSubjectEditDialog(existing: StudySubject?, onDone: () -> Unit) {
         val d = Dialog(this)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        var chosenColor = existing?.colorHex ?: StudyManager.COLOR_PALETTE.first()
+        var chosenColor = (existing?.colorHex ?: StudyManager.COLOR_PALETTE.first()).uppercase(Locale.US)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_glass_dialog)
@@ -426,33 +438,107 @@ class StudyActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
         }
         card.addView(et)
-        card.addView(TextView(this).apply {
+
+        val hdrRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); bottomMargin = dp(8) }
+        }
+        hdrRow.addView(TextView(this).apply {
             text = tr("Color", "رنگ")
             setTextColor(Color.parseColor("#94A3B8")); textSize = 12f
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14); bottomMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val swatchRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val swatchViews = mutableMapOf<String, FrameLayout>()
-        fun syncSwatches() {
-            swatchViews.forEach { (hex, wrap) ->
-                wrap.background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL; setColor(Color.parseColor(hex))
-                    setStroke(dp(if (hex == chosenColor) 3 else 0), Color.WHITE)
+        val hexBadge = TextView(this).apply {
+            text = chosenColor
+            setTextColor(Color.parseColor("#CBD5E1")); textSize = 11f; typeface = Typeface.MONOSPACE
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.parseColor("#22FFFFFF"))
+            }
+        }
+        hdrRow.addView(hexBadge)
+        card.addView(hdrRow)
+
+        val swatchGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        card.addView(swatchGrid)
+
+        fun rebuildSwatches() {
+            swatchGrid.removeAllViews()
+            hexBadge.text = chosenColor
+            val palette = StudyManager.getAllPaletteColors(this).toMutableList()
+            if (palette.none { it.equals(chosenColor, ignoreCase = true) }) {
+                palette.add(chosenColor)
+            }
+            val customSet = StudyManager.getCustomColors(this).map { it.uppercase(Locale.US) }.toSet()
+
+            // Items = palette + 1 slot for "+ Custom Picker"
+            val totalItems = palette.size + 1
+            val cols = 6
+            var idx = 0
+            while (idx < totalItems) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                        bottomMargin = dp(8)
+                    }
                 }
+                for (c in 0 until cols) {
+                    if (idx >= totalItems) break
+                    if (idx < palette.size) {
+                        val hex = palette[idx].uppercase(Locale.US)
+                        val isSel = hex.equals(chosenColor, ignoreCase = true)
+                        val isCustom = customSet.contains(hex)
+                        val sw = FrameLayout(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(9) }
+                            background = GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(try { Color.parseColor(hex) } catch (_: Exception) { Color.parseColor("#10B981") })
+                                setStroke(dp(if (isSel) 3 else 1), if (isSel) Color.WHITE else Color.parseColor("#33FFFFFF"))
+                            }
+                            setOnClickListener {
+                                chosenColor = hex
+                                rebuildSwatches()
+                            }
+                            if (isCustom) {
+                                setOnLongClickListener {
+                                    StudyManager.removeCustomColor(this@StudyActivity, hex)
+                                    if (chosenColor.equals(hex, ignoreCase = true)) {
+                                        chosenColor = StudyManager.COLOR_PALETTE.first()
+                                    }
+                                    Toast.makeText(this@StudyActivity, tr("Custom color removed", "رنگ سفارشی حذف شد"), Toast.LENGTH_SHORT).show()
+                                    rebuildSwatches()
+                                    true
+                                }
+                            }
+                        }
+                        row.addView(sw)
+                    } else {
+                        val addBtn = ColorWheelButtonView(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(9) }
+                            setOnClickListener {
+                                showCustomColorPickerDialog(chosenColor) { pickedHex, saveToPalette ->
+                                    chosenColor = pickedHex.uppercase(Locale.US)
+                                    if (saveToPalette) {
+                                        StudyManager.addCustomColor(this@StudyActivity, chosenColor)
+                                    }
+                                    rebuildSwatches()
+                                }
+                            }
+                        }
+                        row.addView(addBtn)
+                    }
+                    idx++
+                }
+                swatchGrid.addView(row)
             }
         }
-        StudyManager.COLOR_PALETTE.forEach { hex ->
-            val sw = FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(8) }
-                setOnClickListener { chosenColor = hex; syncSwatches() }
-            }
-            swatchViews[hex] = sw; swatchRow.addView(sw)
-        }
-        syncSwatches(); card.addView(swatchRow)
+        rebuildSwatches()
 
         val ft = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(18) }
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
         }
         ft.addView(TextView(this).apply {
             text = tr("Cancel", "انصراف"); setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
@@ -486,6 +572,277 @@ class StudyActivity : Activity() {
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         d.show()
+    }
+
+    private fun showCustomColorPickerDialog(initialHex: String, onPick: (String, Boolean) -> Unit) {
+        val d = Dialog(this)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+
+        val hsv = FloatArray(3)
+        val initColor = try { Color.parseColor(initialHex) } catch (_: Exception) { Color.parseColor("#10B981") }
+        Color.colorToHSV(initColor, hsv)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_dialog)
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+
+        root.addView(TextView(this).apply {
+            text = tr("Custom Color Picker", "ساخت رنگ دلخواه")
+            setTextColor(Color.WHITE); textSize = 17f; setTypeface(null, Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+        })
+
+        val previewRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_inner)
+            setPadding(dp(10), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+        }
+        val previewSwatch = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) }
+        }
+        val hexEt = EditText(this).apply {
+            setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.MONOSPACE; isSingleLine = true
+            setBackgroundResource(R.drawable.bg_search_bar)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        previewRow.addView(previewSwatch)
+        previewRow.addView(hexEt)
+        root.addView(previewRow)
+
+        val satValPad = SatValSquareView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)).apply { bottomMargin = dp(12) }
+        }
+        val hueBar = HueSliderView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(30)).apply { bottomMargin = dp(12) }
+        }
+
+        fun syncPreview(updateHexField: Boolean = true) {
+            val col = Color.HSVToColor(hsv)
+            val hex = String.format(Locale.US, "#%06X", 0xFFFFFF and col)
+            previewSwatch.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(10).toFloat()
+                setColor(col)
+                setStroke(dp(1), Color.parseColor("#55FFFFFF"))
+            }
+            if (updateHexField && hexEt.text.toString().uppercase(Locale.US) != hex) {
+                hexEt.setText(hex)
+            }
+            satValPad.setHsv(hsv[0], hsv[1], hsv[2])
+            hueBar.setHue(hsv[0])
+        }
+
+        satValPad.onChanged = { s, v ->
+            hsv[1] = s
+            hsv[2] = v
+            syncPreview(true)
+        }
+        hueBar.onHueChanged = { h ->
+            hsv[0] = h
+            syncPreview(true)
+        }
+        syncPreview(true)
+
+        root.addView(satValPad)
+        root.addView(hueBar)
+
+        val saveCheck = CheckBox(this).apply {
+            isChecked = true
+            text = tr("Save to color palette for later", "ذخیره در لیست رنگ‌ها برای استفاده بعدی")
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 12.5f
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) }
+        }
+        root.addView(saveCheck)
+
+        val ft = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END
+        }
+        ft.addView(TextView(this).apply {
+            text = tr("Cancel", "انصراف"); setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_chip); setPadding(dp(16), dp(9), dp(16), dp(9))
+            setOnClickListener { d.dismiss() }
+        })
+        ft.addView(TextView(this).apply {
+            text = tr("Use Color", "انتخاب رنگ"); setTextColor(Color.parseColor("#04120D")); textSize = 13.5f; setTypeface(null, Typeface.BOLD)
+            setBackgroundResource(R.drawable.bg_btn_emerald); setPadding(dp(18), dp(9), dp(18), dp(9))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(10) }
+            setOnClickListener {
+                val typed = hexEt.text.toString().trim()
+                val finalCol = try { Color.parseColor(typed) } catch (_: Exception) { Color.HSVToColor(hsv) }
+                val finalHex = String.format(Locale.US, "#%06X", 0xFFFFFF and finalCol)
+                d.dismiss()
+                onPick(finalHex, saveCheck.isChecked)
+            }
+        })
+        root.addView(ft)
+
+        d.setContentView(root)
+        val w = (resources.displayMetrics.widthPixels * 0.92f).toInt().coerceAtMost(dp(420))
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        d.show()
+    }
+
+    private class ColorWheelButtonView(context: Context) : View(context) {
+        private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.parseColor("#182420")
+        }
+        private val plusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            strokeCap = Paint.Cap.ROUND
+            style = Paint.Style.STROKE
+        }
+        private var lastW = 0
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val cx = w / 2f; val cy = h / 2f
+            val sw = w * 0.11f
+            ringPaint.strokeWidth = sw
+            if (lastW != width) {
+                lastW = width
+                ringPaint.shader = SweepGradient(
+                    cx, cy,
+                    intArrayOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED),
+                    null
+                )
+            }
+            val r = (minOf(w, h) / 2f) - sw
+            canvas.drawCircle(cx, cy, r, bgPaint)
+            canvas.drawCircle(cx, cy, r, ringPaint)
+            plusPaint.strokeWidth = sw * 0.75f
+            val arm = r * 0.42f
+            canvas.drawLine(cx - arm, cy, cx + arm, cy, plusPaint)
+            canvas.drawLine(cx, cy - arm, cx, cy + arm, plusPaint)
+        }
+    }
+
+    private class SatValSquareView(context: Context) : View(context) {
+        var onChanged: ((Float, Float) -> Unit)? = null
+        private var hue = 160f
+        private var sat = 0.8f
+        private var value = 0.8f
+
+        private val rect = RectF()
+        private val satPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val valPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2.5f; color = Color.parseColor("#33FFFFFF")
+        }
+        private val thumbOuter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 4.5f; color = Color.WHITE
+        }
+        private val thumbInner = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 2f; color = Color.parseColor("#AA000000")
+        }
+
+        fun setHsv(h: Float, s: Float, v: Float) {
+            hue = h; sat = s.coerceIn(0f, 1f); value = v.coerceIn(0f, 1f)
+            invalidate()
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (width <= 0 || height <= 0) return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    sat = (event.x / width.toFloat()).coerceIn(0f, 1f)
+                    value = (1f - (event.y / height.toFloat())).coerceIn(0f, 1f)
+                    onChanged?.invoke(sat, value)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            return super.onTouchEvent(event)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            rect.set(0f, 0f, w, h)
+            val corner = 24f
+            val pureHue = Color.HSVToColor(floatArrayOf(hue, 1f, 1f))
+            satPaint.shader = LinearGradient(0f, 0f, w, 0f, Color.WHITE, pureHue, Shader.TileMode.CLAMP)
+            valPaint.shader = LinearGradient(0f, 0f, 0f, h, Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(rect, corner, corner, satPaint)
+            canvas.drawRoundRect(rect, corner, corner, valPaint)
+            canvas.drawRoundRect(rect, corner, corner, borderPaint)
+
+            val tx = (sat * w).coerceIn(14f, w - 14f)
+            val ty = ((1f - value) * h).coerceIn(14f, h - 14f)
+            canvas.drawCircle(tx, ty, 14f, thumbInner)
+            canvas.drawCircle(tx, ty, 12f, thumbOuter)
+        }
+    }
+
+    private class HueSliderView(context: Context) : View(context) {
+        var onHueChanged: ((Float) -> Unit)? = null
+        private var hue = 160f
+        private val rect = RectF()
+        private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val thumbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL; color = Color.WHITE
+        }
+        private val thumbStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE; strokeWidth = 3f; color = Color.parseColor("#88000000")
+        }
+        private var lastW = 0
+
+        fun setHue(h: Float) {
+            hue = h.coerceIn(0f, 360f)
+            invalidate()
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (width <= 0) return false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    parent?.requestDisallowInterceptTouchEvent(true)
+                    hue = ((event.x / width.toFloat()).coerceIn(0f, 1f)) * 360f
+                    onHueChanged?.invoke(hue)
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            return super.onTouchEvent(event)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+            val padY = h * 0.22f
+            rect.set(0f, padY, w, h - padY)
+            if (lastW != width) {
+                lastW = width
+                barPaint.shader = LinearGradient(
+                    0f, 0f, w, 0f,
+                    intArrayOf(Color.RED, Color.YELLOW, Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA, Color.RED),
+                    null, Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, barPaint)
+            val r = h * 0.44f
+            val tx = ((hue / 360f) * w).coerceIn(r, w - r)
+            val cy = h / 2f
+            canvas.drawCircle(tx, cy, r, thumbPaint)
+            canvas.drawCircle(tx, cy, r, thumbStroke)
+        }
     }
 
     private fun tr(en: String, fa: String): String = if (isFa) fa else en

@@ -3,70 +3,158 @@
     android:id="@+id/widgetPomoRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_glass_card"
-    android:gravity="center"
+    android:background="@drawable/bg_widget_obsidian"
+    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="10dp">
-
-    <TextView
-        android:id="@+id/tvPomoTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Quick Focus"
-        android:textColor="#94A3B8"
-        android:textSize="10sp"
-        android:textStyle="bold" />
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/tvPomoTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Quick Focus"
+            android:textColor="#F8FAFC"
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvPomoHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Tap to lock"
+            android:textColor="#34D399"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/layoutPomoIdle"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
         android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/btnPomo15"
             android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="4dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_chip"
+            android:background="@drawable/bg_widget_pill_dark"
             android:gravity="center"
-            android:text="15"
+            android:text="15m"
             android:textColor="#ECFDF5"
-            android:textSize="14sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
+
         <TextView
             android:id="@+id/btnPomo25"
             android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="4dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
             android:background="@drawable/bg_btn_emerald"
             android:gravity="center"
-            android:text="25"
+            android:text="25m"
             android:textColor="#04120D"
-            android:textSize="14sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
+
         <TextView
             android:id="@+id/btnPomo45"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="5dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_chip"
+            android:background="@drawable/bg_widget_pill_dark"
             android:gravity="center"
-            android:text="45"
+            android:text="45m"
             android:textColor="#ECFDF5"
-            android:textSize="14sp"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnPomo60"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_marginEnd="5dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_widget_pill_dark"
+            android:gravity="center"
+            android:text="60m"
+            android:textColor="#ECFDF5"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnPomoStopwatch"
+            android:layout_width="42dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_widget_pill_dark"
+            android:gravity="center"
+            android:text="⏱"
+            android:textColor="#34D399"
+            android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tvPomoHint"
+    <LinearLayout
+        android:id="@+id/layoutPomoActive"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:gravity="center"
-        android:text="Tap to start timer"
-        android:textColor="#64748B"
-        android:textSize="10sp" />
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <Chronometer
+            android:id="@+id/chronoPomo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:textColor="#34D399"
+            android:textSize="22sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnPomoBreak"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_widget_btn_break"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Break"
+            android:textColor="#F1F5F9"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/btnPomoStop"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_widget_btn_danger"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:text="Stop"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </LinearLayout>

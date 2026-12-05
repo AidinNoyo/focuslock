@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.util.Locale
 import java.util.UUID
 
 data class StudySubject(
@@ -55,9 +56,10 @@ data class StudySession(
 object StudyManager {
     private const val PREF = "focuslock_study_prefs"
     private const val KEY_MODE = "study_mode_enabled"
-    private const val KEY_SUBJECTS = "subjects_json"
     private const val KEY_SELECTED = "selected_subject_id"
+    private const val KEY_SUBJECTS = "subjects_json"
     private const val KEY_SESSIONS = "sessions_json"
+    private const val KEY_CUSTOM_COLORS = "custom_colors_json"
     private const val KEY_ACTIVE_START = "active_study_start_ms"
     private const val KEY_ACTIVE_SUBJ = "active_study_subj_id"
     private const val KEY_ACTIVE_ID = "active_study_session_id"
@@ -94,6 +96,41 @@ object StudyManager {
         val id = getSelectedSubjectId(context) ?: return null
         return getSubjects(context).firstOrNull { it.id == id }
     }
+
+    fun getCustomColors(context: Context): List<String> {
+        val raw = prefs(context).getString(KEY_CUSTOM_COLORS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optString(i, "").trim().uppercase(Locale.US).takeIf { it.startsWith("#") && (it.length == 7 || it.length == 9) }
+            }.distinct()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun addCustomColor(context: Context, hex: String) {
+        val norm = hex.trim().uppercase(Locale.US)
+        if (!norm.startsWith("#") || (norm.length != 7 && norm.length != 9)) return
+        if (COLOR_PALETTE.any { it.equals(norm, ignoreCase = true) }) return
+        val list = getCustomColors(context).toMutableList()
+        if (list.any { it.equals(norm, ignoreCase = true) }) return
+        list.add(norm)
+        val arr = JSONArray()
+        list.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_CUSTOM_COLORS, arr.toString()).apply()
+    }
+
+    fun removeCustomColor(context: Context, hex: String) {
+        val norm = hex.trim().uppercase(Locale.US)
+        val list = getCustomColors(context).filterNot { it.equals(norm, ignoreCase = true) }
+        val arr = JSONArray()
+        list.forEach { arr.put(it) }
+        prefs(context).edit().putString(KEY_CUSTOM_COLORS, arr.toString()).apply()
+    }
+
+    fun getAllPaletteColors(context: Context): List<String> =
+        (COLOR_PALETTE + getCustomColors(context)).distinctBy { it.uppercase(Locale.US) }
 
     fun getSubjects(context: Context): List<StudySubject> {
         val raw = prefs(context).getString(KEY_SUBJECTS, null) ?: return emptyList()
@@ -329,6 +366,18 @@ object StudyManager {
         val dayStart = cal.timeInMillis
         val dayEnd = dayStart + 86_400_000L
         return getSessionsWithLive(context).sumOf { it.breakMillisIn(dayStart, dayEnd) }
+    }
+
+    fun getTodaySubjectStudyMillis(context: Context, subjectId: String): Long {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        val dayEnd = dayStart + 86_400_000L
+        return getSessionsWithLive(context)
+            .filter { it.subjectId == subjectId }
+            .sumOf { it.effectiveStudyMillisIn(dayStart, dayEnd) }
     }
 
     fun formatDuration(ms: Long, isFa: Boolean): String {

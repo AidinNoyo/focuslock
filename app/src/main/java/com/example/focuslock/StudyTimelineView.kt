@@ -285,7 +285,7 @@ class StudyTimelineView @JvmOverloads constructor(
         }
 
         val minBlockH = dp(12f)
-        val corner = dp(4f)
+        val corner = dp(1.5f)
         blocks.forEach { b ->
             val y1 = topPad + (b.startMin - startOffsetMin) * pxPerMin
             val rawY2 = topPad + (b.endMin - startOffsetMin) * pxPerMin

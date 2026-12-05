@@ -128,5 +128,13 @@
         <receiver
             android:name=".FocusActionReceiver"
             android:exported="false" />
+        <receiver android:name=".StudySubjectsWidget" android:exported="true" android:label="Study Subjects">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_study_subjects_info" />
+        </receiver>
+        <receiver android:name=".CompactLockWidget" android:exported="true" android:label="Focus Pill">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact_pill_info" />
+        </receiver>
     </application>
 </manifest>

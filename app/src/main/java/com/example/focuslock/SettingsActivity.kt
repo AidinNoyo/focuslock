@@ -78,29 +78,38 @@ class SettingsActivity : Activity() {
 
     private fun showWidgetHelper() {
         val fa = FocusStateManager.getLanguage(this) == "fa"
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val mgr = AppWidgetManager.getInstance(this)
-                val cn = ComponentName(this, FocusControlWidget::class.java)
-                if (mgr.isRequestPinAppWidgetSupported) {
-                    mgr.requestPinAppWidget(cn, null, null)
-                    Toast.makeText(
-                        this,
-                        if (fa) "ویجت را تأیید کنید" else "Confirm the widget on home screen",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    return
-                }
+        val items = arrayOf(
+            if (fa) "کنترل کامل فوکوس (زنده + Break)" else "Focus Control (Live + Break)",
+            if (fa) "گزارش و نمودار دایره‌ای امروز" else "Today Stats & Study Donut",
+            if (fa) "شروع سریع پومودورو (15/25/45/60)" else "Quick Focus (15/25/45/60)",
+            if (fa) "انتخاب سریع درس (Study Subjects)" else "Study Subjects Switcher",
+            if (fa) "ویجت کپسولی جمع‌وجور (2x1)" else "Compact Lock Pill (2x1)"
+        )
+        val classes = arrayOf(
+            FocusControlWidget::class.java,
+            FocusStatsWidget::class.java,
+            PomodoroWidget::class.java,
+            StudySubjectsWidget::class.java,
+            CompactLockWidget::class.java
+        )
+        android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(if (fa) "انتخاب ویدجت" else "Choose Widget")
+            .setItems(items) { _, idx ->
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        val mgr = AppWidgetManager.getInstance(this)
+                        val cn = ComponentName(this, classes[idx])
+                        if (mgr.isRequestPinAppWidgetSupported) {
+                            mgr.requestPinAppWidget(cn, null, null)
+                            Toast.makeText(this, if (fa) "ویدجت را تأیید کنید" else "Confirm widget on home screen", Toast.LENGTH_SHORT).show()
+                            return@setItems
+                        }
+                    }
+                } catch (_: Exception) {}
+                Toast.makeText(this, if (fa) "از صفحه اصلی → Widgets → FocusLock اضافه کنید" else "Home screen → Widgets → FocusLock", Toast.LENGTH_LONG).show()
             }
-        } catch (_: Exception) {}
-        Toast.makeText(
-            this,
-            if (fa)
-                "از صفحه اصلی: ویجت‌ها -> FocusLock (Control / Stats / Quick Focus)"
-            else
-                "Home screen -> Widgets -> FocusLock (Control / Stats / Quick Focus)",
-            Toast.LENGTH_LONG
-        ).show()
+            .setNegativeButton(if (fa) "بستن" else "Close", null)
+            .show()
     }
 
     @Suppress("DEPRECATION")
