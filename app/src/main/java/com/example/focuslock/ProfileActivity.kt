@@ -26,6 +26,14 @@ class ProfileActivity : Activity() {
             AuthApi.logout(this)
             render()
         }
+        findViewById<View?>(R.id.btnSaveServer)?.setOnClickListener {
+            val url = findViewById<EditText?>(R.id.etServerUrl)?.text?.toString().orEmpty().trim()
+            if (url.isNotEmpty()) {
+                AuthApi.setBaseUrl(this, url)
+                Toast.makeText(this, tr("Server URL saved", "آدرس سرور ذخیره شد"), Toast.LENGTH_SHORT).show()
+                checkServer()
+            }
+        }
         render()
         checkServer()
     }
@@ -64,6 +72,9 @@ class ProfileActivity : Activity() {
         findViewById<TextView>(R.id.tvProfileHint).text =
             tr("More profile features coming soon.", "به‌زودی امکانات بیشتری اضافه می‌شود.")
         findViewById<TextView>(R.id.btnLogout).text = tr("Logout", "خروج")
+        findViewById<TextView?>(R.id.tvServerLabel)?.text = tr("Server Address", "آدرس سرور")
+        findViewById<EditText?>(R.id.etServerUrl)?.setText(AuthApi.getBaseUrl(this))
+        findViewById<TextView?>(R.id.btnSaveServer)?.text = tr("Save & Test", "ذخیره و تست")
 
         if (AuthApi.isLoggedIn(this)) {
             findViewById<View>(R.id.panelAuth).visibility = View.GONE

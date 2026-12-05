@@ -217,6 +217,18 @@
 
 
                     <Button
+                        android:id="@+id/btnBreak"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginBottom="6dp"
+                        android:background="@drawable/bg_btn_break"
+                        android:text="Break"
+                        android:textAllCaps="false"
+                        android:textColor="#FFF1F5F9"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                    <Button
                         android:id="@+id/btnStartStop"
                         android:layout_width="match_parent"
                         android:layout_height="44dp"
@@ -760,6 +772,36 @@
         android:visibility="gone">
 
         <LinearLayout
+            android:id="@+id/menuItemProfile"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_glass_inner"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="10dp"
+                android:src="@drawable/ic_profile" />
+
+            <TextView
+                android:id="@+id/tvMenuProfile"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Profile"
+                android:textColor="#ECFDF5"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/menuItemApps"
             android:layout_width="match_parent"
             android:layout_height="44dp"
@@ -839,7 +881,10 @@
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
-            <LinearLayout android:id="@+id/menuItemStudy" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/bg_glass_inner" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:padding="11dp" android:layout_marginBottom="6dp"><ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/ic_study" /><TextView android:id="@+id/tvMenuStudy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:text="Study Mode" android:textColor="#FFF8FAFC" android:textSize="13.5sp" android:textStyle="bold" /></LinearLayout>
+        <LinearLayout android:id="@+id/menuItemStudy" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="6dp" android:background="@drawable/bg_glass_inner" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="12dp" android:paddingEnd="12dp">
+            <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_marginEnd="10dp" android:src="@drawable/ic_study" />
+            <TextView android:id="@+id/tvMenuStudy" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Study Mode" android:textColor="#ECFDF5" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/menuItemWeb"
@@ -899,8 +944,9 @@
             android:id="@+id/menuItemSettings"
             android:layout_width="match_parent"
             android:layout_height="44dp"
-            android:alpha="0.55"
-            android:background="@drawable/bg_chip"
+            android:background="@drawable/bg_glass_inner"
+            android:clickable="true"
+            android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
@@ -917,15 +963,9 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:textColor="#94A3B8"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvMenuSettingsBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="#64748B"
-                android:textSize="10sp" />
+                android:textColor="#ECFDF5"
+                android:textSize="13sp"
+                android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
 

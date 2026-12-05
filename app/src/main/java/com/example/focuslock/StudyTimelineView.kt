@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -38,10 +39,14 @@ class StudyTimelineView @JvmOverloads constructor(
         val startMin: Float,
         val endMin: Float,
         val timeRange: String,
-        val durLabel: String,
+        val totalDurLabel: String,
+        val studyDurLabel: String,
+        val breakDurLabel: String,
+        val hasBreaks: Boolean,
+        val breakFraction: Float,
+        val breakSpans: List<Pair<Float, Float>>,
         val isLive: Boolean,
         var col: Int = 0,
-        // hit box in content coords (y without scroll)
         var left: Float = 0f,
         var top: Float = 0f,
         var right: Float = 0f,
@@ -56,7 +61,7 @@ class StudyTimelineView @JvmOverloads constructor(
     private var isFa = false
     private var emptyMsg = "No sessions"
 
-    private var hourHeightPx = dp(48f) // taller → clearer minute resolution
+    private var hourHeightPx = dp(48f)
     private val minHourH = dp(24f)
     private val maxHourH = dp(120f)
     private var scrollY = 0f
@@ -113,6 +118,10 @@ class StudyTimelineView @JvmOverloads constructor(
         color = Color.parseColor("#64748B"); textSize = sp(10f); typeface = Typeface.MONOSPACE
     }
     private val boxFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val breakFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = Color.parseColor("#64748B")
+    }
     private val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#94A3B8"); textSize = sp(9f)
         textAlign = Paint.Align.CENTER
@@ -125,6 +134,8 @@ class StudyTimelineView @JvmOverloads constructor(
         color = Color.parseColor("#64748B"); textSize = sp(13f); textAlign = Paint.Align.CENTER
     }
     private val rect = RectF()
+    private val breakRect = RectF()
+    private val clipPath = Path()
 
     fun setTimelineData(
         sessions: List<StudySession>,
@@ -147,6 +158,22 @@ class StudyTimelineView @JvmOverloads constructor(
             val sMin = c1.get(Calendar.HOUR_OF_DAY) * 60f + c1.get(Calendar.MINUTE) + c1.get(Calendar.SECOND) / 60f
             var eMin = c2.get(Calendar.HOUR_OF_DAY) * 60f + c2.get(Calendar.MINUTE) + c2.get(Calendar.SECOND) / 60f
             if (b >= dayEndMillis - 1000L) eMin = 1440f
+
+            val breakSpans = s.breaks.mapNotNull { br ->
+                val ba = maxOf(br.startMillis, a)
+                val bb = minOf(br.endMillis, b)
+                if (bb <= ba) return@mapNotNull null
+                val bc1 = Calendar.getInstance().apply { timeInMillis = ba }
+                val bc2 = Calendar.getInstance().apply { timeInMillis = bb }
+                val bsMin = bc1.get(Calendar.HOUR_OF_DAY) * 60f + bc1.get(Calendar.MINUTE) + bc1.get(Calendar.SECOND) / 60f
+                var beMin = bc2.get(Calendar.HOUR_OF_DAY) * 60f + bc2.get(Calendar.MINUTE) + bc2.get(Calendar.SECOND) / 60f
+                if (bb >= dayEndMillis - 1000L) beMin = 1440f
+                if (beMin > bsMin) bsMin to beMin else null
+            }
+
+            val totalMs = (b - a).coerceAtLeast(0L)
+            val breakMs = s.breakMillisIn(a, b)
+            val studyMs = (totalMs - breakMs).coerceAtLeast(0L)
             val col = try { Color.parseColor(s.colorHex) } catch (_: Exception) { Color.parseColor("#10B981") }
             val solid = Color.rgb(Color.red(col), Color.green(col), Color.blue(col))
             val eh = if (eMin >= 1439.9f) 24 else c2.get(Calendar.HOUR_OF_DAY)
@@ -162,7 +189,12 @@ class StudyTimelineView @JvmOverloads constructor(
                 startMin = sMin,
                 endMin = eMin,
                 timeRange = range,
-                durLabel = StudyManager.formatDuration(b - a, persian),
+                totalDurLabel = StudyManager.formatDuration(totalMs, persian),
+                studyDurLabel = StudyManager.formatDuration(studyMs, persian),
+                breakDurLabel = StudyManager.formatDuration(breakMs, persian),
+                hasBreaks = breakMs > 0L,
+                breakFraction = if (totalMs > 0L) (breakMs.toFloat() / totalMs.toFloat()).coerceIn(0f, 1f) else 0f,
+                breakSpans = breakSpans,
                 isLive = s.isLive
             )
         }
@@ -240,7 +272,6 @@ class StudyTimelineView @JvmOverloads constructor(
         val startOffsetMin = dayStartHour * 60f
         val pxPerMin = hourHeightPx / 60f
 
-        // Hour + 15-min minor lines when zoomed in enough
         for (h in dayStartHour..dayEndHour) {
             val y = topPad + (h - dayStartHour) * hourHeightPx
             canvas.drawLine(trackLeft, y, trackRight, y, gridPaint)
@@ -254,6 +285,7 @@ class StudyTimelineView @JvmOverloads constructor(
         }
 
         val minBlockH = dp(12f)
+        val corner = dp(4f)
         blocks.forEach { b ->
             val y1 = topPad + (b.startMin - startOffsetMin) * pxPerMin
             val rawY2 = topPad + (b.endMin - startOffsetMin) * pxPerMin
@@ -270,7 +302,31 @@ class StudyTimelineView @JvmOverloads constructor(
 
             rect.set(left, y1 + dp(0.5f), right, y2 - dp(0.5f))
             boxFillPaint.color = b.colorInt
-            canvas.drawRoundRect(rect, dp(4f), dp(4f), boxFillPaint)
+            canvas.drawRoundRect(rect, corner, corner, boxFillPaint)
+
+            if (b.breakSpans.isNotEmpty()) {
+                val rawSpan = max(0.001f, rawY2 - y1)
+                val visSpan = rect.height()
+                val scale = visSpan / rawSpan
+                clipPath.reset()
+                clipPath.addRoundRect(rect, corner, corner, Path.Direction.CW)
+                canvas.save()
+                canvas.clipPath(clipPath)
+                b.breakSpans.forEach { (bsMin, beMin) ->
+                    val rawBy1 = topPad + (bsMin - startOffsetMin) * pxPerMin
+                    val rawBy2 = topPad + (beMin - startOffsetMin) * pxPerMin
+                    val by1 = rect.top + (rawBy1 - y1) * scale
+                    val by2 = max(by1 + dp(2f), rect.top + (rawBy2 - y1) * scale)
+                    breakRect.set(
+                        rect.left,
+                        by1.coerceIn(rect.top, rect.bottom),
+                        rect.right,
+                        by2.coerceIn(rect.top, rect.bottom)
+                    )
+                    canvas.drawRect(breakRect, breakFillPaint)
+                }
+                canvas.restore()
+            }
         }
 
         if (columns.isNotEmpty()) {
@@ -311,29 +367,40 @@ class StudyTimelineView @JvmOverloads constructor(
             setPadding(dpInt(16), dpInt(16), dpInt(16), dpInt(16))
             layoutDirection = if (isFa) LAYOUT_DIRECTION_RTL else LAYOUT_DIRECTION_LTR
         }
-        // color bar
-        card.addView(View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpInt(4)).apply { bottomMargin = dpInt(12) }
-            background = GradientDrawable().apply {
-                cornerRadius = dp(4f)
-                setColor(b.colorInt)
-            }
+        val barRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpInt(5)).apply { bottomMargin = dpInt(12) }
+        }
+        val studyWeight = (1f - b.breakFraction).coerceAtLeast(0.05f)
+        barRow.addView(View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, studyWeight)
+            background = GradientDrawable().apply { cornerRadius = dp(4f); setColor(b.colorInt) }
         })
+        if (b.hasBreaks && b.breakFraction > 0.01f) {
+            barRow.addView(View(context).apply {
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, b.breakFraction).apply { marginStart = dpInt(3) }
+                background = GradientDrawable().apply { cornerRadius = dp(4f); setColor(Color.parseColor("#64748B")) }
+            })
+        }
+        card.addView(barRow)
+
         card.addView(TextView(context).apply {
             text = b.label + if (b.isLive) (if (isFa) "  ● زنده" else "  ● LIVE") else ""
             setTextColor(Color.WHITE); textSize = 17f; setTypeface(null, Typeface.BOLD)
         })
-        fun row(k: String, v: String) {
+        fun row(k: String, v: String, valueColor: String = "#CBD5E1", bold: Boolean = false) {
             card.addView(TextView(context).apply {
                 text = "$k:  $v"
-                setTextColor(Color.parseColor("#CBD5E1")); textSize = 13.5f
+                setTextColor(Color.parseColor(valueColor)); textSize = 13.5f
+                if (bold) setTypeface(null, Typeface.BOLD)
                 setPadding(0, dpInt(6), 0, 0)
             })
         }
         row(if (isFa) "شروع" else "Start", b.timeRange.substringBefore("–").trim().ifEmpty { b.timeRange.substringBefore("-").trim() })
         row(if (isFa) "پایان" else "End", b.timeRange.substringAfter("–").trim().ifEmpty { b.timeRange.substringAfter("-").trim() })
-        row(if (isFa) "مدت" else "Duration", b.durLabel)
-        row(if (isFa) "بازه" else "Range", b.timeRange)
+        row(if (isFa) "مدت کل" else "Total", b.totalDurLabel)
+        row(if (isFa) "مطالعه مفید" else "Effective Study", b.studyDurLabel, "#34D399", bold = true)
+        row(if (isFa) "استراحت (Break)" else "Break Time", b.breakDurLabel, "#94A3B8", bold = true)
 
         card.addView(TextView(context).apply {
             text = if (isFa) "بستن" else "Close"

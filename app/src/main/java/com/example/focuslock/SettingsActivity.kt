@@ -3,42 +3,81 @@ package com.example.focuslock
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.os.Build
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
 
 class SettingsActivity : Activity() {
-
     private var isFa = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
         UiUtils.applySystemBarInsets(findViewById(R.id.settingsRoot))
-
         findViewById<View>(R.id.btnLangEn).setOnClickListener { setLang("en") }
         findViewById<View>(R.id.btnLangFa).setOnClickListener { setLang("fa") }
-
         listOf(
-            R.id.rowSoonNotifications,
             R.id.rowSoonSounds,
-            R.id.rowSoonBackup,
-            
+            R.id.rowSoonBackup
         ).forEach { id ->
             findViewById<View>(id).isEnabled = false
         }
-
+        findViewById<View>(R.id.rowSoonNotifications).apply {
+            isEnabled = true
+            isClickable = true
+            isFocusable = true
+            alpha = 1f
+            setOnClickListener { openLiveNotificationSettings() }
+        }
         findViewById<View?>(R.id.rowWidgets)?.setOnClickListener { showWidgetHelper() }
         render()
     }
 
+    private fun openLiveNotificationSettings() {
+        val intents = mutableListOf<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            intents.add(
+                Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intents.add(
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, FocusTimerService.CHANNEL_ID)
+                }
+            )
+            intents.add(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            )
+        }
+        for (i in intents) {
+            try {
+                if (i.resolveActivity(packageManager) != null) {
+                    startActivity(i)
+                    return
+                }
+            } catch (_: Exception) {}
+        }
+        Toast.makeText(
+            this,
+            tr("Open App Info -> Notifications to customize", "تنظیمات برنامه -> اعلان‌ها را بررسی کنید"),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     private fun showWidgetHelper() {
         val fa = FocusStateManager.getLanguage(this) == "fa"
-        // Try pin Focus Control widget (Android 8+)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val mgr = AppWidgetManager.getInstance(this)
@@ -57,13 +96,12 @@ class SettingsActivity : Activity() {
         Toast.makeText(
             this,
             if (fa)
-                "از صفحه اصلی: ویجت‌ها → FocusLock (Control / Stats / Quick Focus)"
+                "از صفحه اصلی: ویجت‌ها -> FocusLock (Control / Stats / Quick Focus)"
             else
-                "Home screen → Widgets → FocusLock (Control / Stats / Quick Focus)",
+                "Home screen -> Widgets -> FocusLock (Control / Stats / Quick Focus)",
             Toast.LENGTH_LONG
         ).show()
     }
-
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
@@ -83,16 +121,27 @@ class SettingsActivity : Activity() {
         isFa = FocusStateManager.getLanguage(this) == "fa"
         window.decorView.layoutDirection =
             if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-
         findViewById<TextView>(R.id.tvSettingsTitle).text = tr("Settings", "تنظیمات")
         findViewById<TextView>(R.id.tvSettingsSubtitle).text =
             tr("Language & preferences", "زبان و تنظیمات")
         findViewById<TextView>(R.id.tvLangHeading).text = tr("Language", "زبان")
         findViewById<TextView>(R.id.tvSoonHeading).text = tr("More options", "گزینه‌های بیشتر")
-        findViewById<TextView>(R.id.tvSoonNotifications).text = tr("Notification style", "سبک اعلان‌ها")
+        findViewById<TextView>(R.id.tvSoonNotifications).apply {
+            text = tr("Dynamic Island & Live Updates", "داینامیک آیلند و اعلان زنده")
+            setTextColor(Color.parseColor("#ECFDF5"))
+        }
+        val rowNotif = findViewById<ViewGroup>(R.id.rowSoonNotifications)
+        if (rowNotif.childCount > 1) {
+            val badge = rowNotif.getChildAt(1) as? TextView
+            val liveReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA ||
+                HyperIslandHelper.canPostLiveUpdates(this)
+            badge?.text = if (liveReady) tr("active", "فعال") else tr("enable", "فعال‌سازی")
+            badge?.setTextColor(
+                Color.parseColor(if (liveReady) "#34D399" else "#FBBF24")
+            )
+        }
         findViewById<TextView>(R.id.tvSoonSounds).text = tr("Focus sounds", "صداهای فوکوس")
         findViewById<TextView>(R.id.tvSoonBackup).text = tr("Cloud backup", "پشتیبان ابری")
-        
 
         val lang = FocusStateManager.getLanguage(this)
         styleChip(findViewById(R.id.btnLangEn), lang == "en")

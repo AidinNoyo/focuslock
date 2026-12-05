@@ -38,22 +38,31 @@ object StudyUiHelper {
         container.visibility = View.VISIBLE
         container.layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
 
-        // Hide old inline chips row if present (we use floating popup instead)
         chipsRow?.visibility = View.GONE
         chipsRow?.removeAllViews()
 
         val subjects = StudyManager.getSubjects(activity)
         val selectedId = StudyManager.getSelectedSubjectId(activity)
         val running = StudyManager.isFocusRunning(activity)
+        val onBreak = running && StudyManager.isBreakActive(activity)
         val selected = subjects.firstOrNull { it.id == selectedId }
-        val selectedColor = selected?.colorHex ?: "#64748B"
+        val selectedColor = if (onBreak) "#64748B" else (selected?.colorHex ?: "#64748B")
 
         tvHint?.text = when {
+            onBreak -> if (isFa) "استراحت: ${selected?.name ?: "بدون درس"}" else "On Break: ${selected?.name ?: "None"}"
             running -> if (isFa) "در حال مطالعه: ${selected?.name ?: "بدون درس"}" else "Studying: ${selected?.name ?: "None"}"
             selected != null -> selected.name
             else -> if (isFa) "انتخاب درس (اختیاری)" else "Study Subject (optional)"
         }
-        tvHint?.setTextColor(Color.parseColor(if (selectedId != null) "#ECFDF5" else "#94A3B8"))
+        tvHint?.setTextColor(
+            Color.parseColor(
+                when {
+                    onBreak -> "#94A3B8"
+                    selectedId != null -> "#ECFDF5"
+                    else -> "#94A3B8"
+                }
+            )
+        )
 
         container.findViewById<View?>(R.id.studyDropdownDot)?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
@@ -61,7 +70,7 @@ object StudyUiHelper {
         }
         container.findViewById<TextView?>(R.id.studyDropdownChevron)?.apply {
             text = "▲"
-            setTextColor(Color.parseColor("#34D399"))
+            setTextColor(Color.parseColor(if (onBreak) "#94A3B8" else "#34D399"))
         }
 
         val trigger = container.findViewById<View?>(R.id.studyDropdownTrigger) ?: container
@@ -151,11 +160,9 @@ object StudyUiHelper {
         }
         popup = pw
 
-        // Open upward: negative Y offset
         val yOff = -(popH + anchor.height + dp(activity, 6))
         pw.showAsDropDown(anchor, 0, yOff, Gravity.TOP or Gravity.START)
 
-        // Open animation
         card.alpha = 0f
         card.translationY = dp(activity, 16).toFloat()
         card.scaleY = 0.92f

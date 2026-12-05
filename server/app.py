@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""FocusLock auth API — Python + SQLite (minimal, expandable)."""
+"""FocusLock auth API — Python + SQLite."""
 
 from __future__ import annotations
 
-import hashlib
 import os
 import secrets
 import sqlite3
@@ -11,6 +10,7 @@ import time
 from pathlib import Path
 
 from flask import Flask, jsonify, request
+from werkzeug.security import check_password_hash, generate_password_hash
 
 DB_PATH = Path(__file__).resolve().parent / "focuslock.db"
 app = Flask(__name__)
@@ -44,8 +44,12 @@ def init_db() -> None:
         )
 
 
-def hash_password(password: str, salt: str) -> str:
-    return hashlib.sha256((salt + password).encode("utf-8")).hexdigest()
+def verify_pw(row: sqlite3.Row, password: str) -> bool:
+    stored = row["password_hash"]
+    if stored.startswith(("pbkdf2:", "scrypt:")):
+        return check_password_hash(stored, password)
+    import hashlib
+    return hashlib.sha256((row["salt"] + password).encode("utf-8")).hexdigest() == stored
 
 
 def user_public(row: sqlite3.Row) -> dict:
@@ -71,13 +75,12 @@ def register():
     if len(username) < 3:
         return jsonify({"ok": False, "message": "Username too short"}), 400
 
-    salt = secrets.token_hex(16)
-    pw_hash = hash_password(password, salt)
+    pw_hash = generate_password_hash(password)
     try:
         with db() as conn:
             cur = conn.execute(
                 "INSERT INTO users(number, username, password_hash, salt, created_at) VALUES (?,?,?,?,?)",
-                (number, username, pw_hash, salt, time.time()),
+                (number, username, pw_hash, "", time.time()),
             )
             uid = cur.lastrowid
             token = secrets.token_urlsafe(32)
@@ -100,20 +103,29 @@ def login():
         return jsonify({"ok": False, "message": "Missing fields"}), 400
 
     with db() as conn:
-        row = conn.execute(
+        rows = conn.execute(
             "SELECT * FROM users WHERE username=? OR number=?",
             (identifier, identifier),
-        ).fetchone()
-        if not row:
-            return jsonify({"ok": False, "message": "Invalid credentials"}), 401
-        if hash_password(password, row["salt"]) != row["password_hash"]:
+        ).fetchall()
+        matched = next((r for r in rows if verify_pw(r, password)), None)
+        if not matched:
             return jsonify({"ok": False, "message": "Invalid credentials"}), 401
         token = secrets.token_urlsafe(32)
         conn.execute(
             "INSERT INTO tokens(token, user_id, created_at) VALUES (?,?,?)",
-            (token, row["id"], time.time()),
+            (token, matched["id"], time.time()),
         )
-    return jsonify({"ok": True, "message": "OK", "token": token, "user": user_public(row)})
+    return jsonify({"ok": True, "message": "OK", "token": token, "user": user_public(matched)})
+
+
+@app.post("/api/logout")
+def logout():
+    auth = request.headers.get("Authorization", "")
+    token = auth.replace("Bearer", "").strip()
+    if token:
+        with db() as conn:
+            conn.execute("DELETE FROM tokens WHERE token=?", (token,))
+    return jsonify({"ok": True})
 
 
 @app.get("/api/me")
@@ -140,5 +152,6 @@ if __name__ == "__main__":
     init_db()
     host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8080"))
-    print(f"FocusLock API on http://{host}:{port}  db={DB_PATH}")
-    app.run(host=host, port=port, debug=True)
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    print(f"FocusLock API on http://{host}:{port}  db={DB_PATH}  debug={debug}")
+    app.run(host=host, port=port, debug=debug)

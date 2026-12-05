@@ -78,6 +78,7 @@ class MainActivity : Activity() {
     private lateinit var btnMinus1: Button
     private lateinit var btnPlus5: Button
     private lateinit var btnCustomTime: Button
+    private var btnBreak: Button? = null
     private lateinit var btnStartStop: Button
     private lateinit var btnManageApps: android.view.View
     private lateinit var btnOpenUsage: android.view.View
@@ -104,6 +105,7 @@ class MainActivity : Activity() {
     private var isMenuOpen = false
 
     private val handler = Handler(Looper.getMainLooper())
+    private var lastStudyBindKey: String? = null
     private val ticker = object : Runnable {
         override fun run() {
             updateClockAndState()
@@ -166,6 +168,17 @@ class MainActivity : Activity() {
         btnPlus5 = findViewById(R.id.btnPlus5)
         btnCustomTime = findViewById(R.id.btnCustomTime)
         btnStartStop = findViewById(R.id.btnStartStop)
+        btnBreak = findViewById(R.id.btnBreak)
+        btnBreak?.setOnClickListener {
+            if (FocusStateManager.isRunning(this) && StudyManager.isStudyModeEnabled(this)) {
+                StudyManager.toggleBreak(this)
+                try {
+                    startService(Intent(this, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
+                } catch (_: Exception) {}
+                updateClockAndState()
+                refreshStudyDashboard()
+            }
+        }
         btnManageApps = findViewById(R.id.btnManageApps)
         btnOpenUsage = findViewById(R.id.btnOpenUsage)
         btnOpenLogs = findViewById(R.id.btnOpenLogs)
@@ -508,13 +521,12 @@ class MainActivity : Activity() {
                     return@setOnClickListener
                 }
                 FocusStateManager.stopSession(this)
+                StudyManager.finalizeActiveSession(this)
                 try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
                 val stopIntent = Intent(this, FocusTimerService::class.java).apply {
                     action = FocusTimerService.ACTION_STOP
                 }
                 startService(stopIntent)
-                // Unlock study subject selector immediately after stop
-                StudyManager.finalizeActiveSession(this)
                 refreshStudyDashboard()
                 updateClockAndState()
             } else {
@@ -526,22 +538,23 @@ class MainActivity : Activity() {
                     Toast.makeText(this, strings.toastSelectApp, Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }
-
                 val strict = swStrictMode.isChecked
                 if (selectedMode == FocusMode.TIMER) {
                     FocusStateManager.startTimer(this, timerMinutes, strict)
                 } else {
                     FocusStateManager.startStopwatch(this, strict)
                 }
-
+                StudyManager.beginActiveSessionIfIdle(this)
                 val serviceIntent = Intent(this, FocusTimerService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     startForegroundService(serviceIntent)
                 } else {
                     startService(serviceIntent)
                 }
+                try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
             }
             TransitionManager.beginDelayedTransition(cardTimerMain)
+            refreshStudyDashboard()
             updateClockAndState()
             updateStats()
         }
@@ -672,30 +685,40 @@ class MainActivity : Activity() {
     private fun updateClockAndState() {
         val strings = AppStrings.get(currentLang)
         val running = FocusStateManager.isRunning(this)
-        // Keep study selector lock state in sync with timer
-        if (!running) {
-            if (StudyManager.hasPendingActiveSession(this)) StudyManager.finalizeActiveSession(this)
-        }
-        // rebind only when lock state may have changed — cheap bind
+        val activeMode = FocusStateManager.getMode(this)
+        if (!running && StudyManager.hasPendingActiveSession(this)) StudyManager.finalizeActiveSession(this)
         StudyUiHelper.bindDashboardSelector(
             this,
             findViewById(R.id.studySubjectSelectorCard),
             findViewById(R.id.studySelectorChips),
             findViewById(R.id.tvStudySelectorHint)
         )
+
+        btnModeTimer.isEnabled = !running
+        btnModeStopwatch.isEnabled = !running
         swStrictMode.isEnabled = !running
 
         if (running) {
-            val activeMode = FocusStateManager.getMode(this)
+            if (selectedMode != activeMode) {
+                selectedMode = activeMode
+                refreshModeTabs()
+            }
             val millis = if (activeMode == FocusMode.TIMER) {
                 FocusStateManager.getRemainingMillis(this)
             } else {
                 FocusStateManager.getElapsedMillis(this)
             }
+            val studyOn = StudyManager.isStudyModeEnabled(this)
+            val onBreak = studyOn && StudyManager.isBreakActive(this)
+
             tvClock.text = FocusStateManager.formatMillis(millis)
-            tvClock.setTextColor(Color.parseColor("#34D399"))
-            tvRingStatus.text = strings.statusActive
-            tvRingStatus.setTextColor(Color.parseColor("#34D399"))
+            tvClock.setTextColor(Color.parseColor(if (onBreak) "#CBD5E1" else "#34D399"))
+            tvRingStatus.text = if (onBreak) {
+                if (currentLang == "fa") "● در حال استراحت (برنامه‌ها قفل)" else "● On Break (Apps Locked)"
+            } else {
+                strings.statusActive
+            }
+            tvRingStatus.setTextColor(Color.parseColor(if (onBreak) "#94A3B8" else "#34D399"))
             focusRingView.isActive = true
             focusRingView.isStopwatchMode = (activeMode == FocusMode.STOPWATCH)
             if (activeMode == FocusMode.STOPWATCH) {
@@ -705,6 +728,17 @@ class MainActivity : Activity() {
             focusRingView.progress = FocusStateManager.getTimerProgress(this)
 
             layoutTimerControls.visibility = View.GONE
+            btnBreak?.apply {
+                visibility = if (studyOn) View.VISIBLE else View.GONE
+                setBackgroundResource(if (onBreak) R.drawable.bg_btn_break_active else R.drawable.bg_btn_break)
+                setTextColor(Color.parseColor(if (onBreak) "#FFFFFF" else "#F1F5F9"))
+                text = if (onBreak) {
+                    if (currentLang == "fa") "پایان استراحت (Break)" else "End Break"
+                } else {
+                    "Break"
+                }
+            }
+
             if (FocusStateManager.isStopBlockedByStrict(this)) {
                 btnStartStop.setBackgroundResource(R.drawable.bg_btn_locked)
                 btnStartStop.setTextColor(Color.parseColor("#94A3B8"))
@@ -715,6 +749,7 @@ class MainActivity : Activity() {
                 btnStartStop.text = strings.btnStop
             }
         } else {
+            btnBreak?.visibility = View.GONE
             tvClock.text = if (selectedMode == FocusMode.TIMER) {
                 FocusStateManager.formatMillis(timerMinutes * 60_000L)
             } else {
@@ -755,6 +790,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val savedLang = FocusStateManager.getLanguage(this)
+        if (savedLang != currentLang) {
+            currentLang = savedLang
+            applyLanguage()
+        }
+        refreshPermissionBanner(force = true)
+        permHandler.removeCallbacks(permPollRunnable)
+        permHandler.postDelayed(permPollRunnable, 1800L)
         try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
         updatePermissionsBanner()
         updateManageAppsButton()
@@ -767,7 +810,13 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         handler.removeCallbacks(ticker)
+        permHandler.removeCallbacks(permPollRunnable)
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        StudyUiHelper.dismissPopup()
+        super.onDestroy()
     }
 
     private var lastPermSignature: String = ""
@@ -853,19 +902,18 @@ class MainActivity : Activity() {
             }
         }
         findViewById<android.view.View?>(R.id.menuItemStudy)?.setOnClickListener {
-            findViewById<android.view.View?>(R.id.cardHamburgerMenu)?.visibility = android.view.View.GONE
-            startActivity(android.content.Intent(this, StudyActivity::class.java))
-            overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+            closeHamburgerMenu()
+            openPageWithSlide(StudyActivity::class.java)
         }
         findViewById<android.view.View?>(R.id.menuItemProfile)?.setOnClickListener {
-            findViewById<android.view.View?>(R.id.cardHamburgerMenu)?.visibility = android.view.View.GONE
-            startActivity(android.content.Intent(this, ProfileActivity::class.java))
-            overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+            closeHamburgerMenu()
+            openPageWithSlide(ProfileActivity::class.java)
         }
         refreshStudyDashboard()
     }
 
     private fun refreshStudyDashboard() {
+        lastStudyBindKey = null
         val fa = StudyManager.isPersian(this)
         val enabled = StudyManager.isStudyModeEnabled(this)
         val todayMs = StudyManager.getTodayStudyMillis(this)

@@ -62,7 +62,7 @@ object PornBlocker {
         queue.add(root)
         var visited = 0
 
-        while (queue.isNotEmpty() && visited < 45) {
+        while (queue.isNotEmpty() && visited < 150) {
             val node = queue.removeFirst()
             visited++
 

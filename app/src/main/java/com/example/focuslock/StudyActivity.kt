@@ -2,6 +2,7 @@ package com.example.focuslock
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -46,8 +47,7 @@ class StudyActivity : Activity() {
     private val liveHandler = Handler(Looper.getMainLooper())
     private val liveTick = object : Runnable {
         override fun run() {
-            findViewById<TextView?>(R.id.tvStudyTodayPill)?.text =
-                "${StudyManager.formatDuration(StudyManager.getTodayStudyMillis(this@StudyActivity), isFa)} ${tr("Today", "امروز")}"
+            updateTodayPill()
             renderDonut()
             if (dayOffset == 0) renderTimeline()
             liveHandler.postDelayed(this, 1000L)
@@ -69,10 +69,18 @@ class StudyActivity : Activity() {
         toggleTrack.setOnClickListener {
             val next = !StudyManager.isStudyModeEnabled(this)
             StudyManager.setStudyModeEnabled(this, next)
+            if (FocusStateManager.isRunning(this)) {
+                if (next) StudyManager.beginActiveSessionIfIdle(this)
+                try {
+                    startService(Intent(this, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_REFRESH))
+                } catch (_: Exception) {}
+            }
             syncToggleUi(next, animate = true)
+            updateTodayPill()
+            renderDonut()
+            renderTimeline()
         }
         findViewById<View>(R.id.btnSubjectSettings).setOnClickListener { showSubjectSettingsDialog() }
-        // legacy ids if XML not fully migrated
 
         findViewById<View>(R.id.chipRangeToday).setOnClickListener { selectRange(0) }
         findViewById<View>(R.id.chipRangeWeek).setOnClickListener { selectRange(1) }
@@ -101,21 +109,31 @@ class StudyActivity : Activity() {
         overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right)
     }
 
+    private fun updateTodayPill() {
+        val studyMs = StudyManager.getTodayStudyMillis(this)
+        val breakMs = StudyManager.getTodayBreakMillis(this)
+        val text = if (breakMs > 0L) {
+            "${StudyManager.formatDuration(studyMs, isFa)} · ${StudyManager.formatDuration(breakMs, isFa)} ${tr("break", "استراحت")}"
+        } else {
+            "${StudyManager.formatDuration(studyMs, isFa)} ${tr("Today", "امروز")}"
+        }
+        findViewById<TextView?>(R.id.tvStudyTodayPill)?.text = text
+    }
+
     private fun refreshAll() {
         isFa = StudyManager.isPersian(this)
         window.decorView.layoutDirection = if (isFa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         findViewById<TextView>(R.id.tvStudyTitle).text = tr("Study Mode", "حالت مطالعه")
         findViewById<TextView>(R.id.tvStudySubtitle).text = tr("Live timeboxing · charts · subjects", "تایم‌باکس زنده · نمودار · دروس")
         findViewById<TextView>(R.id.tvStudyModeLbl).text = tr("Enable Study Mode", "فعال‌سازی حالت مطالعه")
-        findViewById<TextView>(R.id.tvStudyModeDesc).text = tr("Track subjects while Focus timer runs", "ثبت درس هنگام اجرای تایمر فوکوس")
+        findViewById<TextView>(R.id.tvStudyModeDesc).text = tr("Track subjects & breaks while Focus runs", "ثبت درس و استراحت هنگام اجرای تمرکز")
         findViewById<TextView?>(R.id.tvSubjectSettingsLabel)?.text = tr("Subject Settings", "تنظیمات دروس")
         findViewById<TextView>(R.id.chipRangeToday).text = tr("Today", "امروز")
         findViewById<TextView>(R.id.chipRangeWeek).text = tr("7 Days", "۷ روز")
         findViewById<TextView>(R.id.chipRangeAll).text = tr("All Time", "کل زمان")
         findViewById<TextView>(R.id.tvDonutHeading).text = tr("Study Breakdown", "نمودار تحلیل درس‌ها")
         findViewById<TextView>(R.id.tvTimelineHeading).text = tr("Timeboxing", "تایم‌باکسینگ")
-        findViewById<TextView>(R.id.tvStudyTodayPill).text =
-            "${StudyManager.formatDuration(StudyManager.getTodayStudyMillis(this), isFa)} ${tr("Today", "امروز")}"
+        updateTodayPill()
 
         syncToggleUi(StudyManager.isStudyModeEnabled(this), animate = false)
         selectRange(rangeMode)
@@ -151,20 +169,34 @@ class StudyActivity : Activity() {
             else -> 0L
         }
         val grouped = LinkedHashMap<String, Triple<String, Int, Long>>()
-        // LIVE: include in-progress session
+        var totalBreakMs = 0L
+
         StudyManager.getSessionsWithLive(this).filter { it.endMillis > minStart }.forEach { s ->
-            val dur = (minOf(s.endMillis, now) - maxOf(s.startMillis, minStart)).coerceAtLeast(0L)
-            if (dur > 0L) {
+            val clippedEnd = minOf(s.endMillis, now)
+            val studyMs = s.effectiveStudyMillisIn(minStart, clippedEnd)
+            val brkMs = s.breakMillisIn(minStart, clippedEnd)
+            totalBreakMs += brkMs
+            if (studyMs > 0L) {
                 val cInt = try { Color.parseColor(s.colorHex) } catch (_: Exception) { Color.parseColor("#10B981") }
-                grouped[s.subjectId] = Triple(s.subjectName, cInt, (grouped[s.subjectId]?.third ?: 0L) + dur)
+                grouped[s.subjectId] = Triple(s.subjectName, cInt, (grouped[s.subjectId]?.third ?: 0L) + studyMs)
             }
         }
-        val slices = grouped.values.map { StudyDonutView.Slice(it.first, it.second, it.third) }.sortedByDescending { it.millis }
-        val total = slices.sumOf { it.millis }
-        donutView.setData(slices, StudyManager.formatDuration(total, isFa), tr("Total", "مجموع"))
+
+        val subjectSlices = grouped.values.map { StudyDonutView.Slice(it.first, it.second, it.third) }.sortedByDescending { it.millis }
+        val breakColor = Color.parseColor("#64748B")
+        val breakLabel = tr("Break", "استراحت (Break)")
+        val allSlices = if (totalBreakMs > 0L) {
+            subjectSlices + StudyDonutView.Slice(breakLabel, breakColor, totalBreakMs)
+        } else {
+            subjectSlices
+        }
+
+        val totalStudy = subjectSlices.sumOf { it.millis }
+        val totalAll = totalStudy + totalBreakMs
+        donutView.setData(allSlices, StudyManager.formatDuration(totalStudy, isFa), tr("Useful Study", "مطالعه مفید"))
 
         legendContainer.removeAllViews()
-        if (slices.isEmpty()) {
+        if (allSlices.isEmpty()) {
             legendContainer.addView(TextView(this).apply {
                 text = tr("Start Focus timer with Study Mode on to fill the chart.", "با روشن بودن Study Mode تایمر را استارت بزنید.")
                 setTextColor(Color.parseColor("#64748B")); textSize = 12f; gravity = Gravity.CENTER
@@ -172,8 +204,9 @@ class StudyActivity : Activity() {
             })
             return
         }
-        slices.forEach { s ->
-            val pct = if (total > 0L) ((s.millis * 100f) / total).toInt() else 0
+        allSlices.forEach { s ->
+            val isBreakSlice = s.colorInt == breakColor && s.label == breakLabel
+            val pct = if (totalAll > 0L) ((s.millis * 100f) / totalAll).toInt() else 0
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setBackgroundResource(R.drawable.bg_glass_inner); setPadding(dp(11), dp(8), dp(11), dp(8))
@@ -184,12 +217,14 @@ class StudyActivity : Activity() {
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(s.colorInt) }
             })
             row.addView(TextView(this).apply {
-                text = s.label; setTextColor(Color.WHITE); textSize = 13f; setTypeface(null, Typeface.BOLD)
+                text = s.label; setTextColor(if (isBreakSlice) Color.parseColor("#CBD5E1") else Color.WHITE)
+                textSize = 13f; setTypeface(null, Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
                 text = "${StudyManager.formatDuration(s.millis, isFa)}  ($pct%)"
-                setTextColor(Color.parseColor("#34D399")); textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+                setTextColor(Color.parseColor(if (isBreakSlice) "#94A3B8" else "#34D399"))
+                textSize = 12.5f; setTypeface(null, Typeface.BOLD)
             })
             legendContainer.addView(row)
         }
@@ -215,7 +250,6 @@ class StudyActivity : Activity() {
         }
         findViewById<View>(R.id.btnNextDay).alpha = if (dayOffset < 0) 1f else 0.35f
 
-        // LIVE sessions on timeline
         val daySessions = StudyManager.getSessionsWithLive(this)
             .filter { it.endMillis > dayStart && it.startMillis < dayEnd }
         timelineView.setTimelineData(daySessions, dayStart, full24h, dayOffset == 0, isFa)
@@ -236,8 +270,15 @@ class StudyActivity : Activity() {
             })
             val endLabel = if (s.isLive) tr("now", "الان") else tFmt.format(Date(s.endMillis))
             val liveTag = if (s.isLive) "  ●" else ""
+            val studyMs = s.effectiveStudyMillisIn(dayStart, dayEnd)
+            val breakMs = s.breakMillisIn(dayStart, dayEnd)
+            val durText = if (breakMs > 0L) {
+                "${StudyManager.formatDuration(studyMs, isFa)} + ${StudyManager.formatDuration(breakMs, isFa)} ${tr("break", "استراحت")}"
+            } else {
+                StudyManager.formatDuration(studyMs, isFa)
+            }
             row.addView(TextView(this).apply {
-                text = "${s.subjectName}$liveTag  ·  ${tFmt.format(Date(s.startMillis))}–$endLabel  (${StudyManager.formatDuration(s.durationMillis, isFa)})"
+                text = "${s.subjectName}$liveTag  ·  ${tFmt.format(Date(s.startMillis))}–$endLabel  ($durText)"
                 setTextColor(if (s.isLive) Color.parseColor("#34D399") else Color.parseColor("#CBD5E1"))
                 textSize = 12f
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -254,7 +295,6 @@ class StudyActivity : Activity() {
         }
     }
 
-    /** Full-screen style subject manager popup */
     private fun showSubjectSettingsDialog() {
         val d = Dialog(this)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -294,7 +334,7 @@ class StudyActivity : Activity() {
                 return
             }
             subjects.forEach { subj ->
-                val totalMs = sessions.filter { it.subjectId == subj.id }.sumOf { it.durationMillis }
+                val totalMs = sessions.filter { it.subjectId == subj.id }.sumOf { it.studyMillis }
                 val col = try { Color.parseColor(subj.colorHex) } catch (_: Exception) { Color.parseColor("#10B981") }
                 val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL

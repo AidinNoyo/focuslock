@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.RemoteViews
+import android.widget.Toast
 
 object WidgetActions {
     const val ACTION_START_STOP = "com.example.focuslock.widget.START_STOP"
@@ -28,6 +29,46 @@ object WidgetActions {
                 i.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
                 ctx.sendBroadcast(i)
             }
+        }
+    }
+
+    fun startTimerFromWidget(ctx: Context, minutes: Int): Boolean {
+        if (FocusStateManager.isRunning(ctx)) return false
+        val fa = FocusStateManager.getLanguage(ctx) == "fa"
+        if (!FocusStateManager.isAccessibilityEnabled(ctx)) {
+            Toast.makeText(
+                ctx,
+                if (fa) "ابتدا سرویس دسترسی (Accessibility) را فعال کنید" else "Enable Accessibility Service first",
+                Toast.LENGTH_SHORT
+            ).show()
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return false
+        }
+        if (FocusStateManager.getBlockedPackages(ctx).isEmpty()) {
+            Toast.makeText(
+                ctx,
+                if (fa) "ابتدا حداقل یک برنامه برای مسدودسازی انتخاب کنید" else "Select at least one app to block first",
+                Toast.LENGTH_SHORT
+            ).show()
+            ctx.startActivity(Intent(ctx, AppsPickerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return false
+        }
+
+        FocusStateManager.startTimer(ctx, minutes, FocusStateManager.isStrictModeEnabled(ctx))
+        return try {
+            val i = Intent(ctx, FocusTimerService::class.java)
+            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            try { StudyManager.beginActiveSessionIfIdle(ctx) } catch (_: Exception) {}
+            true
+        } catch (_: Exception) {
+            FocusStateManager.stopSession(ctx)
+            Toast.makeText(
+                ctx,
+                if (fa) "برای شروع تایمر وارد برنامه شوید" else "Open FocusLock to start timer",
+                Toast.LENGTH_SHORT
+            ).show()
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            false
         }
     }
 }
@@ -51,10 +92,6 @@ class FocusControlWidget : AppWidgetProvider() {
             WidgetActions.ACTION_START_STOP -> {
                 toggleSession(context)
                 WidgetActions.refreshAll(context)
-            }
-            WidgetActions.ACTION_OPEN_APP -> {
-                val i = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                context.startActivity(i)
             }
             AppWidgetManager.ACTION_APPWIDGET_UPDATE -> {
                 val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
@@ -83,9 +120,10 @@ class FocusControlWidget : AppWidgetProvider() {
             } else {
                 val mins = 25
                 rv.setTextViewText(R.id.tvWidgetClock, String.format("%02d:00", mins))
-                rv.setTextViewText(R.id.tvWidgetStatus, if (fa) "آماده" else "Ready · 25 min")
+                rv.setTextViewText(R.id.tvWidgetStatus, if (fa) "آماده · ۲۵ دقیقه" else "Ready · 25 min")
                 rv.setTextViewText(R.id.btnWidgetStartStop, if (fa) "شروع" else "Start")
             }
+
             rv.setTextViewText(R.id.btnWidgetOpen, if (fa) "باز کردن" else "Open")
 
             val stopStart = Intent(ctx, FocusControlWidget::class.java).setAction(WidgetActions.ACTION_START_STOP)
@@ -93,13 +131,11 @@ class FocusControlWidget : AppWidgetProvider() {
                 R.id.btnWidgetStartStop,
                 PendingIntent.getBroadcast(ctx, 11, stopStart, flags())
             )
-            val open = Intent(ctx, FocusControlWidget::class.java).setAction(WidgetActions.ACTION_OPEN_APP)
+            val openApp = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             rv.setOnClickPendingIntent(
                 R.id.btnWidgetOpen,
-                PendingIntent.getBroadcast(ctx, 12, open, flags())
+                PendingIntent.getActivity(ctx, 12, openApp, flags())
             )
-            // whole widget opens app
-            val openApp = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             rv.setOnClickPendingIntent(
                 R.id.widgetRoot,
                 PendingIntent.getActivity(ctx, 13, openApp, flags())
@@ -109,23 +145,22 @@ class FocusControlWidget : AppWidgetProvider() {
 
         private fun toggleSession(ctx: Context) {
             if (FocusStateManager.isRunning(ctx)) {
-                if (FocusStateManager.isStopBlockedByStrict(ctx)) return
+                if (FocusStateManager.isStopBlockedByStrict(ctx)) {
+                    val fa = FocusStateManager.getLanguage(ctx) == "fa"
+                    Toast.makeText(
+                        ctx,
+                        if (fa) "حالت سخت‌گیرانه فعال است" else "Strict Mode is active",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    return
+                }
                 FocusStateManager.stopSession(ctx)
                 try {
                     ctx.startService(Intent(ctx, FocusTimerService::class.java).setAction(FocusTimerService.ACTION_STOP))
                 } catch (_: Exception) {}
                 try { StudyManager.finalizeActiveSession(ctx) } catch (_: Exception) {}
             } else {
-                // default 25m timer
-                try {
-                    FocusStateManager.startTimer(ctx, 25, FocusStateManager.isStrictModeEnabled(ctx))
-                    val i = Intent(ctx, FocusTimerService::class.java)
-                    if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-                    try { StudyManager.beginActiveSessionIfIdle(ctx) } catch (_: Exception) {}
-                } catch (_: Exception) {
-                    // fallback open app
-                    ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
+                WidgetActions.startTimerFromWidget(ctx, 25)
             }
         }
     }
@@ -209,7 +244,7 @@ class PomodoroWidget : AppWidgetProvider() {
         when (intent.action) {
             WidgetActions.ACTION_START_MIN -> {
                 val min = intent.getIntExtra(WidgetActions.EXTRA_MINUTES, 25).coerceIn(1, 180)
-                startMinutes(context, min)
+                WidgetActions.startTimerFromWidget(context, min)
                 WidgetActions.refreshAll(context)
             }
             AppWidgetManager.ACTION_APPWIDGET_UPDATE -> {
@@ -241,19 +276,9 @@ class PomodoroWidget : AppWidgetProvider() {
             rv.setOnClickPendingIntent(R.id.btnPomo15, pi(31, 15))
             rv.setOnClickPendingIntent(R.id.btnPomo25, pi(32, 25))
             rv.setOnClickPendingIntent(R.id.btnPomo45, pi(33, 45))
+            val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            rv.setOnClickPendingIntent(R.id.widgetPomoRoot, PendingIntent.getActivity(ctx, 34, open, flags()))
             return rv
-        }
-
-        private fun startMinutes(ctx: Context, min: Int) {
-            if (FocusStateManager.isRunning(ctx)) return
-            try {
-                FocusStateManager.startTimer(ctx, min, FocusStateManager.isStrictModeEnabled(ctx))
-                val i = Intent(ctx, FocusTimerService::class.java)
-                if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
-                try { StudyManager.beginActiveSessionIfIdle(ctx) } catch (_: Exception) {}
-            } catch (_: Exception) {
-                ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
         }
     }
 }

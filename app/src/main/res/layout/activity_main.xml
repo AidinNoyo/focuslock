@@ -444,6 +444,18 @@
 
 
                     <Button
+                        android:id="@+id/btnBreak"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_btn_break"
+                        android:text="Break"
+                        android:textAllCaps="false"
+                        android:textColor="#FFF1F5F9"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                    <Button
                         android:id="@+id/btnStartStop"
                         android:layout_width="match_parent"
                         android:layout_height="52dp"

@@ -1,5 +1,6 @@
 package com.example.focuslock
 
+import android.app.Activity
 import android.content.Context
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -10,8 +11,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 object AuthApi {
-    // TODO: replace when real server address is provided
-    const val DEFAULT_BASE_URL = "http://10.0.2.2:8080" // emulator → host localhost
+    const val DEFAULT_BASE_URL = "http://10.0.2.2:8080"
     private const val PREF = "focuslock_auth"
     private const val KEY_BASE = "server_base_url"
     private const val KEY_TOKEN = "token"
@@ -38,8 +38,11 @@ object AuthApi {
             .getString(KEY_BASE, DEFAULT_BASE_URL) ?: DEFAULT_BASE_URL
 
     fun setBaseUrl(ctx: Context, url: String) {
+        val clean = url.trim().trimEnd('/')
+        if (clean.isEmpty()) return
+        val normalized = if (clean.startsWith("http://") || clean.startsWith("https://")) clean else "http://$clean"
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-            .putString(KEY_BASE, url.trim().trimEnd('/')).apply()
+            .putString(KEY_BASE, normalized).apply()
     }
 
     fun getToken(ctx: Context): String? =
@@ -56,8 +59,24 @@ object AuthApi {
     fun isLoggedIn(ctx: Context): Boolean = !getToken(ctx).isNullOrBlank() && getSavedUser(ctx) != null
 
     fun logout(ctx: Context) {
+        val token = getToken(ctx)
+        val base = getBaseUrl(ctx)
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
             .remove(KEY_TOKEN).remove(KEY_USER).apply()
+        if (!token.isNullOrBlank()) {
+            io.execute {
+                try {
+                    val c = (URL("$base/api/logout").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 3000
+                        readTimeout = 3000
+                        requestMethod = "POST"
+                        setRequestProperty("Authorization", "Bearer $token")
+                    }
+                    c.responseCode
+                    c.disconnect()
+                } catch (_: Exception) {}
+            }
+        }
     }
 
     private fun saveSession(ctx: Context, token: String, user: User) {
@@ -68,6 +87,19 @@ object AuthApi {
             .putString(KEY_TOKEN, token)
             .putString(KEY_USER, u.toString())
             .apply()
+    }
+
+    private fun runUiSafe(ctx: Context, block: () -> Unit) {
+        val act = ctx as? Activity
+        if (act != null) {
+            if (!act.isFinishing && !act.isDestroyed) {
+                act.runOnUiThread {
+                    if (!act.isFinishing && !act.isDestroyed) block()
+                }
+            }
+        } else {
+            block()
+        }
     }
 
     fun register(
@@ -91,7 +123,7 @@ object AuthApi {
         onDone: (Result) -> Unit
     ) {
         post(ctx, "/api/login", JSONObject().apply {
-            put("identifier", identifier.trim()) // username OR number
+            put("identifier", identifier.trim())
             put("password", password)
         }, onDone)
     }
@@ -111,13 +143,13 @@ object AuthApi {
                 } catch (_: Exception) { "" }
                 c.disconnect()
                 val ok = code in 200..299
-                (ctx as? android.app.Activity)?.runOnUiThread {
+                runUiSafe(ctx) {
                     onDone(ok, if (ok) "Connected" else "HTTP $code $body")
-                } ?: onDone(ok, "")
+                }
             } catch (e: Exception) {
-                (ctx as? android.app.Activity)?.runOnUiThread {
+                runUiSafe(ctx) {
                     onDone(false, e.message ?: "unreachable")
-                } ?: onDone(false, e.message ?: "unreachable")
+                }
             }
         }
     }
@@ -136,7 +168,9 @@ object AuthApi {
                 OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
                 val code = c.responseCode
                 val stream = if (code in 200..299) c.inputStream else c.errorStream
-                val text = BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                val text = if (stream != null) {
+                    BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
+                } else ""
                 c.disconnect()
                 val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
                 if (code in 200..299 && json.optBoolean("ok", false)) {
@@ -146,12 +180,12 @@ object AuthApi {
                     saveSession(ctx, token, user)
                     Result(true, json.optString("message", "OK"), user, token)
                 } else {
-                    Result(false, json.optString("message", "Error ($code)"), networkError = false)
+                    Result(false, json.optString("message", "Server error ($code)"), networkError = false)
                 }
             } catch (e: Exception) {
                 Result(false, e.message ?: "Network error", networkError = true)
             }
-            (ctx as? android.app.Activity)?.runOnUiThread { onDone(result) } ?: onDone(result)
+            runUiSafe(ctx) { onDone(result) }
         }
     }
 }

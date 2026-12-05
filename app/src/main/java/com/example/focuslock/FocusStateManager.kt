@@ -69,6 +69,11 @@ object FocusStateManager {
     private const val KEY_START_TIME = "start_time"
     private const val KEY_END_TIME = "end_time"
     private const val KEY_TOTAL_DURATION = "total_duration"
+    private const val KEY_IS_PAUSED = "is_paused"
+    private const val KEY_PAUSED_REMAINING = "paused_remaining_ms"
+    private const val KEY_PAUSED_ELAPSED = "paused_elapsed_ms"
+    private const val KEY_PAUSED_TOTAL = "paused_total_ms"
+    private const val KEY_ACCOUNTED_SECONDS = "accounted_focus_seconds"
     private const val KEY_STRICT_MODE = "strict_mode"
     private const val KEY_KEEP_AWAKE = "keep_awake"
     private const val KEY_PORN_BLOCKER = "porn_blocker"
@@ -196,9 +201,7 @@ object FocusStateManager {
                 System.currentTimeMillis()
             }
             val elapsedSec = ((effectiveEnd - start) / 1000L).toInt().coerceAtLeast(0)
-            if (elapsedSec > 0) {
-                addFocusSeconds(context, elapsedSec)
-            }
+            if (elapsedSec > 0) addFocusSeconds(context, elapsedSec)
         }
         p.edit().putBoolean(KEY_IS_RUNNING, false).apply()
     }
@@ -206,7 +209,6 @@ object FocusStateManager {
     fun isRunning(context: Context): Boolean {
         val p = prefs(context)
         if (!p.getBoolean(KEY_IS_RUNNING, false)) return false
-
         if (getMode(context) == FocusMode.TIMER) {
             val end = p.getLong(KEY_END_TIME, 0L)
             if (System.currentTimeMillis() >= end) {
@@ -228,6 +230,15 @@ object FocusStateManager {
         return if (name == FocusMode.STOPWATCH.name) FocusMode.STOPWATCH else FocusMode.TIMER
     }
 
+    fun getStartTimeMillis(context: Context): Long =
+        prefs(context).getLong(KEY_START_TIME, 0L)
+
+    fun getEndTimeMillis(context: Context): Long =
+        prefs(context).getLong(KEY_END_TIME, 0L)
+
+    fun getTotalDurationMillis(context: Context): Long =
+        prefs(context).getLong(KEY_TOTAL_DURATION, 0L)
+
     fun getRemainingMillis(context: Context): Long {
         if (!isRunning(context)) return 0L
         val end = prefs(context).getLong(KEY_END_TIME, 0L)
@@ -248,6 +259,16 @@ object FocusStateManager {
         } else {
             1f
         }
+    }
+
+    fun extendRunningTimer(context: Context, extraMinutes: Int): Boolean {
+        if (!isRunning(context) || getMode(context) != FocusMode.TIMER) return false
+        val addMs = extraMinutes * 60_000L
+        val p = prefs(context)
+        val curEnd = p.getLong(KEY_END_TIME, System.currentTimeMillis())
+        val curTotal = p.getLong(KEY_TOTAL_DURATION, 0L)
+        p.edit().putLong(KEY_END_TIME, curEnd + addMs).putLong(KEY_TOTAL_DURATION, curTotal + addMs).apply()
+        return true
     }
 
     fun getBlockedPackages(context: Context): Set<String> =
@@ -528,7 +549,8 @@ object FocusStateManager {
     }
 
     private fun ensureTodayStats(context: Context) {
-        val today = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        val cal = Calendar.getInstance()
+        val today = cal.get(Calendar.YEAR) * 1000 + cal.get(Calendar.DAY_OF_YEAR)
         val p = prefs(context)
         if (p.getInt(KEY_STAT_DAY, -1) != today) {
             p.edit()
@@ -627,12 +649,16 @@ object FocusStateManager {
             when (event.eventType) {
                 1 -> activeStart[pkg] = event.timeStamp
                 2, 23 -> {
-                    val s = activeStart.remove(pkg)
+                    val s = activeStart.remove(pkg) ?: if (!totals.containsKey(pkg)) start else null
                     if (s != null && event.timeStamp > s) {
                         totals[pkg] = (totals[pkg] ?: 0L) + (event.timeStamp - s)
                     }
                 }
             }
+        }
+        val currentFg = activeStart.maxByOrNull { it.value }
+        if (currentFg != null && now > currentFg.value && (now - currentFg.value) < 12 * 3_600_000L) {
+            totals[currentFg.key] = (totals[currentFg.key] ?: 0L) + (now - currentFg.value)
         }
         return totals.filterValues { it > 0L }
     }
