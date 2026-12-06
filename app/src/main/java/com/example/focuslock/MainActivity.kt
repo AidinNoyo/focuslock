@@ -125,6 +125,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         setupBentoDashboard()
         setupStudyDashboard()
+        setupTodoDashboard()
 
         rootContainer = findViewById(R.id.rootContainer)
         UiUtils.applySystemBarInsets(rootContainer)
@@ -183,6 +184,7 @@ class MainActivity : Activity() {
                 } catch (_: Exception) {}
                 updateClockAndState()
                 refreshStudyDashboard()
+        refreshTodoDashboard()
             }
         }
         btnManageApps = findViewById(R.id.btnManageApps)
@@ -297,6 +299,7 @@ class MainActivity : Activity() {
         val items = listOfNotNull(
             findViewById(R.id.menuItemProfile),
             findViewById(R.id.menuItemStudy),
+            findViewById(R.id.menuItemTodo),
             menuItemUsage, menuItemRules, menuItemApps, menuItemWeb, menuItemLogs, menuItemSettings
         )
         items.forEachIndexed { idx, item ->
@@ -534,6 +537,7 @@ class MainActivity : Activity() {
                 }
                 startService(stopIntent)
                 refreshStudyDashboard()
+        refreshTodoDashboard()
                 updateClockAndState()
             } else {
                 if (!FocusStateManager.isAccessibilityEnabled(this)) {
@@ -556,6 +560,7 @@ class MainActivity : Activity() {
             }
             TransitionManager.beginDelayedTransition(cardTimerMain)
             refreshStudyDashboard()
+        refreshTodoDashboard()
             updateClockAndState()
             updateStats()
         }
@@ -604,6 +609,7 @@ class MainActivity : Activity() {
     private fun applyLanguage() {
         refreshBentoDashboard()
         refreshStudyDashboard()
+        refreshTodoDashboard()
         refreshPermissionBanner(force = true)
         val strings = AppStrings.get(currentLang)
         window.decorView.layoutDirection =
@@ -619,6 +625,7 @@ class MainActivity : Activity() {
         tvMenuSettings.text = strings.menuSettings
         findViewById<android.widget.TextView?>(R.id.tvMenuProfile)?.text = if (currentLang == "fa") "پروفایل" else "Profile"
         findViewById<android.widget.TextView?>(R.id.tvMenuStudy)?.text = if (currentLang == "fa") "حالت مطالعه" else "Study Mode"
+        findViewById<android.widget.TextView?>(R.id.tvMenuTodo)?.text = if (currentLang == "fa") "لیست کارها" else "To-Do List"
 
         tvPermHeader.text = strings.permHeader
         btnPermAccessibility.text = strings.permAccessibility
@@ -810,6 +817,7 @@ class MainActivity : Activity() {
         updateStats()
         updateClockAndState()
         refreshStudyDashboard()
+        refreshTodoDashboard()
         refreshBentoDashboard()
         handler.post(ticker)
     }
@@ -935,4 +943,41 @@ class MainActivity : Activity() {
         StudyUiHelper.bindDashboardSelector(this, findViewById(R.id.studySubjectSelectorCard), findViewById(R.id.studySelectorChips), findViewById(R.id.tvStudySelectorHint))
     }
 
+
+    private fun setupTodoDashboard() {
+        findViewById<android.view.View?>(R.id.btnOpenTodo)?.apply {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                outlineSpotShadowColor = android.graphics.Color.parseColor("#6610B981")
+                outlineAmbientShadowColor = android.graphics.Color.parseColor("#3310B981")
+            }
+            setOnClickListener {
+                startActivity(android.content.Intent(this@MainActivity, TodoActivity::class.java))
+                @Suppress("DEPRECATION")
+                overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
+            }
+        }
+        findViewById<android.view.View?>(R.id.menuItemTodo)?.setOnClickListener {
+            closeHamburgerMenu()
+            openPageWithSlide(TodoActivity::class.java)
+        }
+        refreshTodoDashboard()
+    }
+
+    private fun refreshTodoDashboard() {
+        val fa = FocusStateManager.getLanguage(this) == "fa"
+        val pending = TodoManager.getPendingCount(this)
+        val done = TodoManager.getCompletedCount(this)
+        val foldersCount = TodoManager.getFolders(this).size
+        findViewById<android.widget.TextView?>(R.id.tvDashTodoTitle)?.text = if (fa) "لیست کارها (To-Do)" else "To-Do List"
+        findViewById<android.widget.TextView?>(R.id.tvDashTodoSub)?.text = if (pending + done > 0) {
+            if (fa) "$pending کار فعال • $done انجام‌شده • $foldersCount پوشه" else "$pending active • $done done • $foldersCount folders"
+        } else {
+            if (fa) "مدیریت کارها، پوشه‌ها و چک‌لیست" else "Tasks, folders & checklists"
+        }
+        findViewById<android.widget.TextView?>(R.id.tvDashTodoBadge)?.apply {
+            text = if (pending > 0) (if (fa) "$pending فعال" else "$pending") else (if (fa) "خالی" else "0")
+            setTextColor(android.graphics.Color.parseColor(if (pending > 0) "#34D399" else "#94A3B8"))
+        }
+        findViewById<android.widget.TextView?>(R.id.tvMenuTodo)?.text = if (fa) "لیست کارها" else "To-Do List"
+    }
 }

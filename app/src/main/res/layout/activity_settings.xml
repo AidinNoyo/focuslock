@@ -23,13 +23,14 @@
             android:textColor="#FFF8FAFC"
             android:textSize="24sp"
             android:textStyle="bold" />
+
         <TextView
             android:id="@+id/tvSettingsSubtitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:layout_marginBottom="14dp"
-            android:text="Language &amp; preferences"
+            android:text="Language, alarm &amp; preferences"
             android:textColor="#FF94A3B8"
             android:textSize="13sp" />
 
@@ -41,6 +42,7 @@
             android:orientation="vertical"
             android:padding="14dp"
             android:layout_marginBottom="12dp">
+
             <TextView
                 android:id="@+id/tvLangHeading"
                 android:layout_width="wrap_content"
@@ -49,11 +51,13 @@
                 android:textColor="#FFFFFFFF"
                 android:textSize="15.5sp"
                 android:textStyle="bold" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="42dp"
                 android:layout_marginTop="10dp"
                 android:orientation="horizontal">
+
                 <TextView
                     android:id="@+id/btnLangEn"
                     android:layout_width="0dp"
@@ -66,6 +70,7 @@
                     android:textColor="#FFFFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
                 <TextView
                     android:id="@+id/btnLangFa"
                     android:layout_width="0dp"
@@ -80,13 +85,314 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Coming soon -->
+        <!-- Alarm Settings Card -->
+        <LinearLayout
+            android:id="@+id/cardAlarmSettings"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_glass_card"
+            android:orientation="vertical"
+            android:padding="14dp"
+            android:layout_marginBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="10dp"
+                    android:src="@drawable/ic_alarm" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvAlarmHeading"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Alarm Settings"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="15.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAlarmMasterDesc"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Ring when Timer countdown completes"
+                        android:textColor="#FF94A3B8"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <FrameLayout
+                    android:id="@+id/alarmMasterTrack"
+                    android:layout_width="52dp"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_toggle_track_on"
+                    android:padding="3dp">
+
+                    <View
+                        android:id="@+id/alarmMasterThumb"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:background="@drawable/bg_toggle_thumb" />
+                </FrameLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnExactAlarmBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_glass_warning"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="Tap to enable Exact Alarm permission for reliable lockscreen ringing"
+                android:textColor="#FFFDE68A"
+                android:textSize="11.5sp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:id="@+id/layoutAlarmBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="#1AFFFFFF" />
+
+                <LinearLayout
+                    android:id="@+id/rowAlarmSound"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_inner"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvAlarmSoundLbl"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Default Alarm Sound"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvAlarmSoundVal"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="System Default Alarm"
+                            android:textColor="#FF34D399"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:src="@drawable/ic_chevron_right" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_inner"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp">
+
+                    <LinearLayout
+                        android:id="@+id/rowCrescendoToggle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvCrescendoLbl"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Gradual Volume (Xiaomi Style)"
+                                android:textColor="#FFFFFFFF"
+                                android:textSize="13.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvCrescendoDesc"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Starts very quiet &amp; increases smoothly until dismissed"
+                                android:textColor="#FF94A3B8"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <FrameLayout
+                            android:id="@+id/crescendoTrack"
+                            android:layout_width="46dp"
+                            android:layout_height="26dp"
+                            android:background="@drawable/bg_toggle_track_on"
+                            android:padding="3dp">
+
+                            <View
+                                android:id="@+id/crescendoThumb"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:background="@drawable/bg_toggle_thumb" />
+                        </FrameLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/layoutCrescendoDuration"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvCrescendoDurationLbl"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="6dp"
+                            android:text="Volume ramp duration"
+                            android:textColor="#FF94A3B8"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:id="@+id/crescendoChipsRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="32dp"
+                            android:orientation="horizontal" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_inner"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvAlarmMaxVolLbl"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Max Alarm Volume"
+                            android:textColor="#FFFFFFFF"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvAlarmMaxVolPct"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="monospace"
+                            android:text="85%"
+                            android:textColor="#FF34D399"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <SeekBar
+                        android:id="@+id/sbAlarmVolume"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:max="90"
+                        android:progress="75" />
+
+                    <TextView
+                        android:id="@+id/tvAlarmSysMutedWarn"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="System alarm volume is 0%"
+                        android:textColor="#FFFBBF24"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/alarmTogglesHost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_inner"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:layout_marginBottom="10dp" />
+
+                <LinearLayout
+                    android:id="@+id/alarmTimersHost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_inner"
+                    android:orientation="vertical"
+                    android:padding="12dp"
+                    android:layout_marginBottom="12dp" />
+
+                <TextView
+                    android:id="@+id/btnTestAlarm"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_btn_emerald"
+                    android:gravity="center"
+                    android:text="Test Alarm"
+                    android:textColor="#FF04120D"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- More options -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@drawable/bg_glass_card"
             android:orientation="vertical"
             android:padding="14dp">
+
             <TextView
                 android:id="@+id/tvSoonHeading"
                 android:layout_width="wrap_content"
@@ -101,14 +407,17 @@
                 <TextView android:id="@+id/tvSoonNotifications" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Notification style" android:textColor="#CBD5E1" android:textSize="14sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
+
             <LinearLayout android:id="@+id/rowSoonSounds" android:layout_width="match_parent" android:layout_height="48dp" android:alpha="0.55" android:gravity="center_vertical" android:orientation="horizontal">
                 <TextView android:id="@+id/tvSoonSounds" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Focus sounds" android:textColor="#CBD5E1" android:textSize="14sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
+
             <LinearLayout android:id="@+id/rowSoonBackup" android:layout_width="match_parent" android:layout_height="48dp" android:alpha="0.55" android:gravity="center_vertical" android:orientation="horizontal">
                 <TextView android:id="@+id/tvSoonBackup" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cloud backup" android:textColor="#CBD5E1" android:textSize="14sp" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_pill_badge" android:paddingStart="8dp" android:paddingTop="3dp" android:paddingEnd="8dp" android:paddingBottom="3dp" android:text="soon" android:textColor="#94A3B8" android:textSize="10sp" android:textStyle="bold" />
             </LinearLayout>
+
             <LinearLayout android:id="@+id/rowWidgets" android:layout_width="match_parent" android:layout_height="wrap_content" android:clickable="true" android:focusable="true" android:gravity="center_vertical" android:orientation="vertical" android:paddingTop="10dp" android:paddingBottom="10dp">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
                     <TextView android:id="@+id/tvWidgetsTitle" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Home widgets" android:textColor="#ECFDF5" android:textSize="14sp" android:textStyle="bold" />

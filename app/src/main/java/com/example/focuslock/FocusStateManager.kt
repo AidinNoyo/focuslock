@@ -177,6 +177,7 @@ object FocusStateManager {
             .putLong(KEY_TOTAL_DURATION, totalMs)
             .putBoolean(KEY_STRICT_MODE, strictMode)
             .apply()
+        TimerAlarmHelper.scheduleTimerAlarm(context, now + totalMs, totalMs)
     }
 
     fun startStopwatch(context: Context, strictMode: Boolean) {
@@ -193,17 +194,28 @@ object FocusStateManager {
 
     fun stopSession(context: Context) {
         val p = prefs(context)
-        if (p.getBoolean(KEY_IS_RUNNING, false)) {
-            val start = p.getLong(KEY_START_TIME, System.currentTimeMillis())
-            val effectiveEnd = if (getMode(context) == FocusMode.TIMER) {
-                minOf(System.currentTimeMillis(), p.getLong(KEY_END_TIME, System.currentTimeMillis()))
+        val wasRunning = p.getBoolean(KEY_IS_RUNNING, false)
+        val mode = getMode(context)
+        val start = p.getLong(KEY_START_TIME, System.currentTimeMillis())
+        val end = p.getLong(KEY_END_TIME, 0L)
+        val totalMs = p.getLong(KEY_TOTAL_DURATION, 0L)
+        val now = System.currentTimeMillis()
+        val naturalFinish = wasRunning && mode == FocusMode.TIMER && end > 0L && now >= end
+        if (wasRunning) {
+            val effectiveEnd = if (mode == FocusMode.TIMER && end > 0L) {
+                minOf(now, end)
             } else {
-                System.currentTimeMillis()
+                now
             }
             val elapsedSec = ((effectiveEnd - start) / 1000L).toInt().coerceAtLeast(0)
             if (elapsedSec > 0) addFocusSeconds(context, elapsedSec)
         }
         p.edit().putBoolean(KEY_IS_RUNNING, false).apply()
+        if (naturalFinish) {
+            TimerAlarmHelper.onTimerNaturalFinish(context, end, totalMs)
+        } else {
+            TimerAlarmHelper.cancelScheduledAlarm(context, if (mode == FocusMode.TIMER) end else 0L)
+        }
     }
 
     fun isRunning(context: Context): Boolean {
@@ -268,6 +280,7 @@ object FocusStateManager {
         val curEnd = p.getLong(KEY_END_TIME, System.currentTimeMillis())
         val curTotal = p.getLong(KEY_TOTAL_DURATION, 0L)
         p.edit().putLong(KEY_END_TIME, curEnd + addMs).putLong(KEY_TOTAL_DURATION, curTotal + addMs).apply()
+        TimerAlarmHelper.scheduleTimerAlarm(context, curEnd + addMs, curTotal + addMs)
         return true
     }
 

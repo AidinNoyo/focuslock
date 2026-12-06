@@ -16,6 +16,10 @@
 
         <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <application
         android:name=".FocusApplication"
         android:allowBackup="true"
@@ -87,6 +91,7 @@
         </service>
 
             <activity android:name=".StudyActivity" android:exported="false" />
+        <activity android:name=".TodoActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
             <activity android:name=".SettingsActivity" android:exported="false" />
             <activity android:name=".ProfileActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     
@@ -137,5 +142,22 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_compact_pill_info" />
         </receiver>
+        <activity
+            android:name=".AlarmActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <service
+            android:name=".TimerAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Timer completion alarm sound and notification" />
+        </service>
     </application>
 </manifest>
