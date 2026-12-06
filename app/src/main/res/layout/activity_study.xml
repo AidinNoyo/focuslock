@@ -173,7 +173,7 @@
 
             <TextView android:id="@+id/tvDonutHeading" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Subject Breakdown" android:textColor="#FFFFFFFF" android:textSize="15.5sp" android:textStyle="bold" />
 
-            <com.example.focuslock.StudyDonutView
+            <org.ny.focuslock.StudyDonutView
                 android:id="@+id/studyDonutView"
                 android:layout_width="match_parent"
                 android:layout_height="185dp"
@@ -202,7 +202,7 @@
                 <TextView android:id="@+id/btnNextDay" android:layout_width="38dp" android:layout_height="32dp" android:background="@drawable/bg_chip" android:gravity="center" android:text="›" android:textColor="#FF34D399" android:textSize="18sp" android:textStyle="bold" />
             </LinearLayout>
 
-            <com.example.focuslock.StudyTimelineView
+            <org.ny.focuslock.StudyTimelineView
                 android:id="@+id/studyTimelineView"
                 android:layout_width="match_parent"
                 android:layout_height="360dp" />

@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "focuslock"
+rootProject.name = "NyFocusLock"
 include(":app")

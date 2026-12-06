@@ -172,7 +172,7 @@
             android:layout_marginTop="14dp"
             android:layout_marginBottom="10dp">
 
-            <com.example.focuslock.FocusRingView
+            <org.ny.focuslock.FocusRingView
                 android:id="@+id/focusRingView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />

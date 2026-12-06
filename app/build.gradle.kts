@@ -3,13 +3,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.focuslock"
+    namespace = "org.ny.focuslock"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.focuslock"
+        applicationId = "org.ny.focuslock"
         minSdk = 24
         targetSdk = 37
         versionCode = 1

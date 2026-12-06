@@ -80,7 +80,7 @@
         <service
             android:name=".FocusAccessibilityService"
             android:exported="true"
-            android:label="FocusLock Blocker"
+            android:label="NyFocusLock Blocker"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

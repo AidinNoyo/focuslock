@@ -23,7 +23,7 @@
             android:layout_height="156dp"
             android:layout_marginEnd="20dp">
 
-            <com.example.focuslock.FocusRingView
+            <org.ny.focuslock.FocusRingView
                 android:id="@+id/blockedRingView"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
