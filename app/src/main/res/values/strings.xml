@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">NyFocusLock</string>
     <string name="accessibility_service_description">NyFocusLock Blocker Service — Prevents opening selected apps during focus sessions</string>
+    <string name="google_web_client_id" translatable="false">1087261919489-saurq05sk5c76s5rja82q7jb7cjjdi46.apps.googleusercontent.com</string>
 </resources>

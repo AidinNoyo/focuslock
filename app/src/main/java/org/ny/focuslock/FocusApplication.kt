@@ -38,6 +38,7 @@ object FocusAppLifecycle {
     fun onActivityResumed(activity: Activity) {
         if (isExcludedActivity(activity)) return
         resumedUiActivities.add(activity.javaClass.name)
+        AppUpdateChecker.maybeCheckInBackground(activity.applicationContext)
         cancelLeaveCheck()
         if (FocusStateManager.isRunning(activity)) {
             FocusTimerService.syncVisibility(activity.applicationContext)
@@ -90,6 +91,7 @@ class FocusApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppUpdateChecker.initNetworkWatcher(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityStarted(activity: Activity) = FocusAppLifecycle.onActivityStarted(activity)
