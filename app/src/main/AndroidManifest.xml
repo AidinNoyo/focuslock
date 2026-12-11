@@ -97,6 +97,10 @@
             android:name=".ProfileActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".AccountBlockedActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
     
         <receiver
             android:name=".FocusControlWidget"

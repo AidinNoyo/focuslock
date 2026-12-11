@@ -15,261 +15,440 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="16dp"
             android:paddingBottom="28dp">
 
-            <TextView
-                android:id="@+id/tvProfileTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Profile"
-                android:textColor="#FFF8FAFC"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvProfileSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:layout_marginBottom="16dp"
-                android:text="Your NyFocusLock account"
-                android:textColor="#FF94A3B8"
-                android:textSize="13sp" />
-
-            <!-- AUTH PANEL -->
+            <!-- Top Header -->
             <LinearLayout
-                android:id="@+id/panelAuth"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_glass_card"
-                android:orientation="vertical"
-                android:padding="16dp"
-                android:visibility="visible">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingTop="4dp"
+                android:paddingBottom="14dp">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <TextView
+                    android:id="@+id/btnBackProfile"
+                    android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:layout_marginBottom="12dp"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tabLogin"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_chip_active"
-                        android:gravity="center"
-                        android:text="Login"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tabRegister"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_chip"
-                        android:gravity="center"
-                        android:text="Register"
-                        android:textColor="#FFCBD5E1"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/formLogin"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <EditText
-                        android:id="@+id/etLoginId"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:background="@drawable/bg_search_bar"
-                        android:hint="Username, Email or Number"
-                        android:inputType="text"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#FF64748B"
-                        android:textSize="14sp" />
-
-                    <EditText
-                        android:id="@+id/etLoginPass"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_search_bar"
-                        android:hint="Password"
-                        android:inputType="textPassword"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#FF64748B"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/btnDoLogin"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_btn_emerald"
-                        android:gravity="center"
-                        android:text="Login"
-                        android:textColor="#FF04120D"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/formRegister"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:visibility="gone">
-
-                    <EditText
-                        android:id="@+id/etRegNumber"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:background="@drawable/bg_search_bar"
-                        android:hint="Phone Number"
-                        android:inputType="phone"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#FF64748B"
-                        android:textSize="14sp" />
-
-                    <EditText
-                        android:id="@+id/etRegUser"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_search_bar"
-                        android:hint="Username"
-                        android:inputType="text"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#FF64748B"
-                        android:textSize="14sp" />
-
-                    <EditText
-                        android:id="@+id/etRegPass"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_search_bar"
-                        android:hint="Password"
-                        android:inputType="textPassword"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#FF64748B"
-                        android:textSize="14sp" />
-
-                    <EditText
-                        android:id="@+id/etRegPass2"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_search_bar"
-                        android:hint="Confirm Password"
-                        android:inputType="textPassword"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:textColor="#FFFFFFFF"
-                        android:textColorHint="#FF64748B"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/btnDoRegister"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_btn_emerald"
-                        android:gravity="center"
-                        android:text="Create Account"
-                        android:textColor="#FF04120D"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginBottom="12dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1"
-                        android:background="#22FFFFFF" />
-
-                    <TextView
-                        android:id="@+id/tvOrGoogle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:text="or"
-                        android:textColor="#FF64748B"
-                        android:textSize="12sp" />
-
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1"
-                        android:background="#22FFFFFF" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/btnGoogleSignIn"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_marginEnd="10dp"
                     android:background="@drawable/bg_chip"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:orientation="horizontal">
+                    android:text="←"
+                    android:textColor="#ECFDF5"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
 
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_marginEnd="10dp"
-                        android:src="@drawable/ic_google" />
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/tvGoogleSignIn"
+                        android:id="@+id/tvProfileTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Continue with Google"
-                        android:textColor="#FFF8FAFC"
-                        android:textSize="14sp"
+                        android:text="Profile"
+                        android:textColor="#ECFDF5"
+                        android:textSize="22sp"
                         android:textStyle="bold" />
-                </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tvAuthError"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:textColor="#FFF87171"
-                    android:textSize="12.5sp"
-                    android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/tvProfileSubtitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Your NyFocusLock account"
+                        android:textColor="#6EE7B7"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <!-- SIGNED-IN PROFILE PANEL -->
+            <!-- PANEL 1: Google Sign-In -->
+            <LinearLayout
+                android:id="@+id/panelAuth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="visible">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_card"
+                    android:elevation="8dp"
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:padding="24dp">
+
+                    <FrameLayout
+                        android:layout_width="84dp"
+                        android:layout_height="84dp"
+                        android:background="@drawable/bg_avatar_ring">
+
+                        <ImageView
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_profile" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/tvAuthHeroTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:gravity="center"
+                        android:text="Sign in to NyFocusLock"
+                        android:textColor="#FFF8FAFC"
+                        android:textSize="19sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAuthHeroDesc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="4dp"
+                        android:text="Sync your focus stats, screen time, and connected devices seamlessly across sessions."
+                        android:textColor="#FF94A3B8"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:id="@+id/btnGoogleSignIn"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="22dp"
+                        android:background="@drawable/bg_btn_google"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginEnd="10dp"
+                            android:src="@drawable/ic_google" />
+
+                        <TextView
+                            android:id="@+id/tvGoogleSignIn"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Continue with Google"
+                            android:textColor="#FF0F172A"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <ProgressBar
+                        android:id="@+id/pbAuthLoading"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_marginTop="14dp"
+                        android:indeterminateTint="#FF34D399"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvAuthError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center"
+                        android:textColor="#FFF87171"
+                        android:textSize="12.5sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- PANEL 2: Full-Page Google Onboarding -->
+            <LinearLayout
+                android:id="@+id/panelOnboarding"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_glass_card"
+                    android:elevation="8dp"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvOnbTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Complete Your Profile"
+                                android:textColor="#FFF8FAFC"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvOnbSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="Set your display name, unique @username and photo"
+                                android:textColor="#FF94A3B8"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/btnCancelOnboarding"
+                            android:layout_width="wrap_content"
+                            android:layout_height="32dp"
+                            android:background="@drawable/bg_chip"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
+                            android:text="Cancel"
+                            android:textColor="#FFCBD5E1"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- Avatar Picker -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <FrameLayout
+                            android:id="@+id/frameOnbAvatar"
+                            android:layout_width="92dp"
+                            android:layout_height="92dp"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <FrameLayout
+                                android:layout_width="88dp"
+                                android:layout_height="88dp"
+                                android:layout_gravity="center"
+                                android:background="@drawable/bg_avatar_ring">
+
+                                <TextView
+                                    android:id="@+id/tvOnbAvatarInitial"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:text="N"
+                                    android:textColor="#FF6EE7B7"
+                                    android:textSize="32sp"
+                                    android:textStyle="bold" />
+
+                                <ImageView
+                                    android:id="@+id/ivOnbAvatar"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:padding="2dp"
+                                    android:scaleType="centerCrop"
+                                    android:visibility="gone" />
+                            </FrameLayout>
+
+                            <FrameLayout
+                                android:layout_width="28dp"
+                                android:layout_height="28dp"
+                                android:layout_gravity="bottom|end"
+                                android:background="@drawable/bg_avatar_badge">
+
+                                <ImageView
+                                    android:layout_width="15dp"
+                                    android:layout_height="15dp"
+                                    android:layout_gravity="center"
+                                    android:src="@drawable/ic_camera" />
+                            </FrameLayout>
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/btnOnbPickPhoto"
+                                android:layout_width="wrap_content"
+                                android:layout_height="30dp"
+                                android:background="@drawable/bg_pill_badge"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="Add Photo"
+                                android:textColor="#FFA7F3D0"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/btnOnbRemovePhoto"
+                                android:layout_width="wrap_content"
+                                android:layout_height="30dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/bg_glass_danger_inner"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="Remove"
+                                android:textColor="#FFFCA5A5"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvOnbEmail"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="user@gmail.com"
+                            android:textColor="#FF94A3B8"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <!-- Display Name Input -->
+                    <TextView
+                        android:id="@+id/tvOnbDisplayLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18dp"
+                        android:text="Display Name"
+                        android:textColor="#FFCBD5E1"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <EditText
+                        android:id="@+id/etOnbDisplayName"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_search_bar"
+                        android:hint="Your Name"
+                        android:inputType="textPersonName|textCapWords"
+                        android:maxLength="50"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:singleLine="true"
+                        android:textColor="#FFF8FAFC"
+                        android:textColorHint="#FF64748B"
+                        android:textSize="14.5sp" />
+
+                    <!-- Username Input -->
+                    <TextView
+                        android:id="@+id/tvOnbUsernameLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Username (Unique)"
+                        android:textColor="#FFCBD5E1"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_search_bar"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:text="@"
+                            android:textColor="#FF34D399"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/etOnbUsername"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@android:color/transparent"
+                            android:hint="username"
+                            android:inputType="textNoSuggestions|textVisiblePassword"
+                            android:maxLength="32"
+                            android:singleLine="true"
+                            android:textColor="#FFF8FAFC"
+                            android:textColorHint="#FF64748B"
+                            android:textSize="14.5sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvOnbUsernameHint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="5-32 characters, starts with A-Z, only letters, numbers, and _"
+                        android:textColor="#FF94A3B8"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvOnbError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:textColor="#FFF87171"
+                        android:textSize="12.5sp"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/btnCompleteOnboarding"
+                        android:layout_width="match_parent"
+                        android:layout_height="50dp"
+                        android:layout_marginTop="18dp"
+                        android:background="@drawable/bg_btn_emerald"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:text="Create Account"
+                        android:textColor="#FF022C22"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <ProgressBar
+                        android:id="@+id/pbOnbLoading"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_gravity="center"
+                        android:layout_marginTop="12dp"
+                        android:indeterminateTint="#FF34D399"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- PANEL 3: Authenticated Profile -->
             <LinearLayout
                 android:id="@+id/panelProfile"
                 android:layout_width="match_parent"
@@ -277,182 +456,183 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <!-- Identity Header Card -->
+                <!-- Hero Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_glass_card"
+                    android:elevation="8dp"
                     android:gravity="center_horizontal"
                     android:orientation="vertical"
                     android:padding="20dp">
 
                     <FrameLayout
-                        android:layout_width="76dp"
-                        android:layout_height="76dp"
-                        android:background="@drawable/bg_bento_icon_box">
+                        android:id="@+id/frameProfileAvatar"
+                        android:layout_width="96dp"
+                        android:layout_height="96dp"
+                        android:clickable="true"
+                        android:focusable="true">
 
-                        <TextView
-                            android:id="@+id/tvAvatarInitial"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:gravity="center"
-                            android:text="N"
-                            android:textColor="#FF34D399"
-                            android:textSize="30sp"
-                            android:textStyle="bold" />
+                        <FrameLayout
+                            android:layout_width="90dp"
+                            android:layout_height="90dp"
+                            android:layout_gravity="center"
+                            android:background="@drawable/bg_avatar_ring">
+
+                            <TextView
+                                android:id="@+id/tvAvatarInitial"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:gravity="center"
+                                android:text="N"
+                                android:textColor="#FF6EE7B7"
+                                android:textSize="33sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:id="@+id/ivProfileAvatar"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:padding="2dp"
+                                android:scaleType="centerCrop"
+                                android:visibility="gone" />
+                        </FrameLayout>
+
+                        <FrameLayout
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="bottom|end"
+                            android:background="@drawable/bg_avatar_badge">
+
+                            <ImageView
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
+                                android:layout_gravity="center"
+                                android:src="@drawable/ic_camera" />
+                        </FrameLayout>
                     </FrameLayout>
 
-                    <TextView
-                        android:id="@+id/tvProfileUsername"
+                    <LinearLayout
+                        android:id="@+id/rowHeroDisplayName"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="username"
-                        android:textColor="#FFFFFFFF"
-                        android:textSize="21sp"
-                        android:textStyle="bold" />
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="4dp">
 
-                    <TextView
-                        android:id="@+id/tvAccountBadge"
+                        <TextView
+                            android:id="@+id/tvProfileDisplayName"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Focus User"
+                            android:textColor="#FFF8FAFC"
+                            android:textSize="21sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:layout_width="15dp"
+                            android:layout_height="15dp"
+                            android:layout_marginStart="6dp"
+                            android:src="@drawable/ic_edit" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/rowHeroUsername"
                         android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_height="28dp"
+                        android:layout_marginTop="4dp"
                         android:background="@drawable/bg_pill_badge"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:paddingTop="4dp"
-                        android:paddingBottom="4dp"
-                        android:text="NyFocusLock Account"
-                        android:textColor="#FF34D399"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="10dp">
+
+                        <TextView
+                            android:id="@+id/tvProfileUsername"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@username"
+                            android:textColor="#FFA7F3D0"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:layout_width="13dp"
+                            android:layout_height="13dp"
+                            android:layout_marginStart="6dp"
+                            android:src="@drawable/ic_edit" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvProfileEmail"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="user@gmail.com"
+                        android:textColor="#FF94A3B8"
+                        android:textSize="12.5sp" />
                 </LinearLayout>
 
-                <!-- Account Info Card -->
+                <!-- Performance & Synced Stats Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:background="@drawable/bg_glass_card"
+                    android:elevation="6dp"
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <TextView
-                        android:id="@+id/tvAccountDetailsTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
-                        android:text="Account Info"
-                        android:textColor="#FF94A3B8"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/rowProfileEmail"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:background="@drawable/bg_glass_inner"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:padding="12dp"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:id="@+id/tvLabelEmail"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Email"
-                            android:textColor="#FF94A3B8"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvProfileEmail"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text=""
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/rowProfileNumber"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:background="@drawable/bg_glass_inner"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:padding="12dp"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:id="@+id/tvLabelNumber"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="Phone"
-                            android:textColor="#FF94A3B8"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvProfileNumber"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text=""
-                            android:textColor="#FFFFFFFF"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_glass_inner"
+                        android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:padding="12dp">
+                        android:orientation="horizontal">
 
                         <TextView
-                            android:id="@+id/tvLabelUserId"
+                            android:id="@+id/tvActivitySummaryTitle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="Member ID"
-                            android:textColor="#FF94A3B8"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvProfileUserId"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="#0001"
-                            android:textColor="#FFCBD5E1"
-                            android:textSize="13sp"
+                            android:text="Today's Activity"
+                            android:textColor="#FF6EE7B7"
+                            android:textSize="13.5sp"
                             android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:id="@+id/btnSyncStats"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_glass_inner"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:orientation="horizontal"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp">
+
+                            <ImageView
+                                android:layout_width="14dp"
+                                android:layout_height="14dp"
+                                android:layout_marginEnd="5dp"
+                                android:src="@drawable/ic_sync" />
+
+                            <TextView
+                                android:id="@+id/tvSyncStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Sync"
+                                android:textColor="#FFA7F3D0"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
                     </LinearLayout>
-                </LinearLayout>
-
-                <!-- Personal Summary Card -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_glass_card"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/tvActivitySummaryTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="10dp"
-                        android:text="Overview"
-                        android:textColor="#FF94A3B8"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -467,25 +647,25 @@
                             android:background="@drawable/bg_glass_inner"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="12dp">
+                            android:padding="11dp">
 
                             <TextView
-                                android:id="@+id/tvStatStudyVal"
+                                android:id="@+id/tvStatFocusVal"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="0m"
                                 android:textColor="#FF34D399"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
-                                android:id="@+id/tvStatStudyLbl"
+                                android:id="@+id/tvStatFocusLbl"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Today Study"
+                                android:text="Focus"
                                 android:textColor="#FF94A3B8"
-                                android:textSize="11sp" />
+                                android:textSize="10.5sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -496,25 +676,25 @@
                             android:background="@drawable/bg_glass_inner"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="12dp">
+                            android:padding="11dp">
 
                             <TextView
-                                android:id="@+id/tvStatTodoVal"
+                                android:id="@+id/tvStatStudyVal"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="0"
-                                android:textColor="#FF38BDF8"
-                                android:textSize="17sp"
+                                android:text="0m"
+                                android:textColor="#FF6EE7B7"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
-                                android:id="@+id/tvStatTodoLbl"
+                                android:id="@+id/tvStatStudyLbl"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Tasks Done"
+                                android:text="Study"
                                 android:textColor="#FF94A3B8"
-                                android:textSize="11sp" />
+                                android:textSize="10.5sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -524,7 +704,100 @@
                             android:background="@drawable/bg_glass_inner"
                             android:gravity="center"
                             android:orientation="vertical"
-                            android:padding="12dp">
+                            android:padding="11dp">
+
+                            <TextView
+                                android:id="@+id/tvStatScreenVal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0m"
+                                android:textColor="#FF38BDF8"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStatScreenLbl"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Screen Time"
+                                android:textColor="#FF94A3B8"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_glass_inner"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="11dp">
+
+                            <TextView
+                                android:id="@+id/tvStatBlockedVal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0"
+                                android:textColor="#FFF87171"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStatBlockedLbl"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Blocked"
+                                android:textColor="#FF94A3B8"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_glass_inner"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="11dp">
+
+                            <TextView
+                                android:id="@+id/tvStatTodoVal"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0"
+                                android:textColor="#FFA78BFA"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvStatTodoLbl"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="Tasks Done"
+                                android:textColor="#FF94A3B8"
+                                android:textSize="10.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_glass_inner"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:padding="11dp">
 
                             <TextView
                                 android:id="@+id/tvStatAppsVal"
@@ -532,7 +805,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="0"
                                 android:textColor="#FFFBBF24"
-                                android:textSize="17sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -542,7 +815,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="Locked Apps"
                                 android:textColor="#FF94A3B8"
-                                android:textSize="11sp" />
+                                android:textSize="10.5sp" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -580,6 +853,89 @@
                             android:textColor="#FFF8FAFC"
                             android:textSize="13sp"
                             android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Account & Security Card (Connected Devices ONLY) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_glass_card"
+                    android:elevation="6dp"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/tvAccountSecurityTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="10dp"
+                        android:text="Account &amp; Security"
+                        android:textColor="#FF6EE7B7"
+                        android:textSize="13.5sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/rowConnectedDevices"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:background="@drawable/bg_glass_inner"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginEnd="12dp"
+                            android:src="@drawable/ic_devices" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvDevicesTitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Connected Devices"
+                                android:textColor="#FFF8FAFC"
+                                android:textSize="13.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvDevicesSubtitle"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Manage active sessions"
+                                android:textColor="#FF94A3B8"
+                                android:textSize="11.5sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvDevicesCountBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="22dp"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_pill_badge"
+                            android:gravity="center"
+                            android:paddingStart="9dp"
+                            android:paddingEnd="9dp"
+                            android:text="1"
+                            android:textColor="#FFA7F3D0"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:src="@drawable/ic_chevron_right" />
                     </LinearLayout>
                 </LinearLayout>
 

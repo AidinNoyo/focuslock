@@ -11,6 +11,9 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -103,6 +106,15 @@ class MainActivity : Activity() {
     private var timerMinutes = 25
     private var currentLang = "en"
     private var isMenuOpen = false
+    private var lastOnlineCount: Int = -1
+    private val presenceHandler = Handler(Looper.getMainLooper())
+    private var netCallback: ConnectivityManager.NetworkCallback? = null
+    private val presencePoll = object : Runnable {
+        override fun run() {
+            refreshOnlineStatus()
+            presenceHandler.postDelayed(this, 25_000L)
+        }
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private var lastStudyBindKey: String? = null
@@ -132,6 +144,7 @@ class MainActivity : Activity() {
 
         rootMain = findViewById(R.id.rootMain)
         tvAppSubtitle = findViewById(R.id.tvAppSubtitle)
+        findViewById<View?>(R.id.badgeOnlineStatus)?.setOnClickListener { refreshOnlineStatus() }
         btnToggleLang = findViewById(R.id.btnToggleLang)
         btnMenuHamburger = findViewById(R.id.btnMenuHamburger)
         menuScrim = findViewById(R.id.menuScrim)
@@ -607,6 +620,7 @@ class MainActivity : Activity() {
     }
 
     private fun applyLanguage() {
+        renderOnlineBadge()
         refreshBentoDashboard()
         refreshStudyDashboard()
         refreshTodoDashboard()
@@ -820,12 +834,92 @@ class MainActivity : Activity() {
         refreshTodoDashboard()
         refreshBentoDashboard()
         handler.post(ticker)
+        startPresenceMonitor()
     }
 
     override fun onPause() {
+        stopPresenceMonitor()
         handler.removeCallbacks(ticker)
         permHandler.removeCallbacks(permPollRunnable)
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) AuthApi.leavePresence(applicationContext)
+    }
+
+    private fun startPresenceMonitor() {
+        refreshOnlineStatus()
+        presenceHandler.removeCallbacks(presencePoll)
+        presenceHandler.postDelayed(presencePoll, 25_000L)
+        if (netCallback == null) {
+            try {
+                val cm = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+                val cb = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        runOnUiThread { if (!isFinishing && !isDestroyed) refreshOnlineStatus() }
+                    }
+                    override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                        val ok = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                if (ok) refreshOnlineStatus() else { lastOnlineCount = -1; renderOnlineBadge() }
+                            }
+                        }
+                    }
+                    override fun onLost(network: Network) {
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) { lastOnlineCount = -1; renderOnlineBadge() }
+                        }
+                    }
+                }
+                cm.registerDefaultNetworkCallback(cb)
+                netCallback = cb
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun stopPresenceMonitor() {
+        presenceHandler.removeCallbacks(presencePoll)
+        netCallback?.let {
+            try { (getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(it) } catch (_: Exception) {}
+        }
+        netCallback = null
+    }
+
+    private fun refreshOnlineStatus() {
+        if (!AuthApi.hasValidatedInternet(this)) {
+            lastOnlineCount = -1
+            renderOnlineBadge()
+            return
+        }
+        AuthApi.pingPresence(this) { r ->
+            if (r.banned) {
+                AuthApi.openBlockedScreen(this)
+                finish()
+                return@pingPresence
+            }
+            lastOnlineCount = if (r.ok && r.onlineCount >= 0) r.onlineCount else -1
+            renderOnlineBadge()
+        }
+    }
+
+    private fun renderOnlineBadge() {
+        val box = findViewById<View?>(R.id.badgeOnlineStatus) ?: return
+        val dot = findViewById<View?>(R.id.dotOnlineStatus)
+        val tv = findViewById<TextView?>(R.id.tvOnlineStatus)
+        if (lastOnlineCount >= 0) {
+            box.setBackgroundResource(R.drawable.bg_pill_badge)
+            dot?.setBackgroundResource(R.drawable.bg_dot_online)
+            tv?.setTextColor(Color.parseColor("#A7F3D0"))
+            tv?.text = if (currentLang == "fa") "${lastOnlineCount} آنلاین" else "${lastOnlineCount} online"
+        } else {
+            box.setBackgroundResource(R.drawable.bg_status_pill_offline)
+            dot?.setBackgroundResource(R.drawable.bg_dot_offline)
+            tv?.setTextColor(Color.parseColor("#94A3B8"))
+            tv?.text = "Offline"
+        }
     }
 
     override fun onDestroy() {

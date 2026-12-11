@@ -25,15 +25,54 @@
                 android:layout_weight="1"
                 android:orientation="vertical">
 
-                <TextView
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="NyFocusLock"
-                    android:textColor="#ECFDF5"
-                    android:textSize="22sp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="NyFocusLock"
+                        android:textColor="#ECFDF5"
+                        android:textSize="20sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:id="@+id/badgeOnlineStatus"
+                        android:layout_width="wrap_content"
+                        android:layout_height="22dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_status_pill_offline"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp">
+
+                        <View
+                            android:id="@+id/dotOnlineStatus"
+                            android:layout_width="7dp"
+                            android:layout_height="7dp"
+                            android:background="@drawable/bg_dot_offline" />
+
+                        <TextView
+                            android:id="@+id/tvOnlineStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="5dp"
+                            android:maxLines="1"
+                            android:text="Offline"
+                            android:textColor="#94A3B8"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
                     android:textStyle="bold" />
 
-                <TextView
+<TextView
                     android:id="@+id/tvAppSubtitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -86,7 +125,7 @@
                     android:orientation="vertical"
                     android:padding="14dp" android:visibility="gone">
 
-                    <TextView
+<TextView
                         android:id="@+id/tvPermHeader"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -144,14 +183,14 @@
                         android:orientation="vertical"
                         android:padding="14dp">
 
-                        <TextView
+<TextView
                             android:id="@+id/tvStatMinutesLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textColor="#6EE7B7"
                             android:textSize="11sp" />
 
-                        <TextView
+<TextView
                             android:id="@+id/tvStatMinutesValue"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -175,14 +214,14 @@
                         android:orientation="vertical"
                         android:padding="14dp">
 
-                        <TextView
+<TextView
                             android:id="@+id/tvStatBlockedLabel"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textColor="#6EE7B7"
                             android:textSize="11sp" />
 
-                        <TextView
+<TextView
                             android:id="@+id/tvStatBlockedValue"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -265,7 +304,7 @@
                             android:gravity="center"
                             android:orientation="vertical">
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvRingStatus"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -273,7 +312,7 @@
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvClock"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -411,7 +450,7 @@
                                 android:layout_height="10dp"
                                 android:layout_marginEnd="10dp"
                                 android:background="@drawable/bg_pill_badge" />
-                            <TextView
+<TextView
                                 android:id="@+id/tvStudySelectorHint"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
@@ -422,7 +461,7 @@
                                 android:textColor="#CBD5E1"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
-                            <TextView
+<TextView
                                 android:id="@+id/studyDropdownChevron"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -678,7 +717,7 @@
                             android:layout_weight="1"
                             android:orientation="vertical">
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvPornTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -686,7 +725,7 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvPornDesc"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -715,7 +754,7 @@
                             android:layout_weight="1"
                             android:orientation="vertical">
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvStrictTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -723,7 +762,7 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvStrictDesc"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -751,7 +790,7 @@
                             android:layout_weight="1"
                             android:orientation="vertical">
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvKeepAwakeTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -759,7 +798,7 @@
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
-                            <TextView
+<TextView
                                 android:id="@+id/tvKeepAwakeDesc"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"

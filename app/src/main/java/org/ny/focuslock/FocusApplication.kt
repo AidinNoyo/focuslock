@@ -19,7 +19,8 @@ object FocusAppLifecycle {
     private val handler = Handler(Looper.getMainLooper())
     private var leaveRunnable: Runnable? = null
 
-    private fun isExcludedActivity(activity: Activity): Boolean = activity is BlockedActivity
+    private fun isExcludedActivity(activity: Activity): Boolean =
+        activity is BlockedActivity || activity is AccountBlockedActivity
 
     fun isInsideApp(context: Context): Boolean {
         if (resumedUiActivities.isEmpty()) return false
@@ -31,14 +32,25 @@ object FocusAppLifecycle {
     }
 
     fun onActivityStarted(activity: Activity) {
-        if (isExcludedActivity(activity)) return
+        if (activity is AccountBlockedActivity || activity is BlockedActivity) return
+        if (AuthApi.isBanned(activity)) {
+            AuthApi.openBlockedScreen(activity)
+            activity.finish()
+            return
+        }
         cancelLeaveCheck()
     }
 
     fun onActivityResumed(activity: Activity) {
-        if (isExcludedActivity(activity)) return
+        if (activity is AccountBlockedActivity || activity is BlockedActivity) return
+        if (AuthApi.isBanned(activity)) {
+            AuthApi.openBlockedScreen(activity)
+            activity.finish()
+            return
+        }
         resumedUiActivities.add(activity.javaClass.name)
         AppUpdateChecker.maybeCheckInBackground(activity.applicationContext)
+        StatsSyncManager.maybeSyncInBackground(activity.applicationContext)
         cancelLeaveCheck()
         if (FocusStateManager.isRunning(activity)) {
             FocusTimerService.syncVisibility(activity.applicationContext)
@@ -92,6 +104,7 @@ class FocusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppUpdateChecker.initNetworkWatcher(this)
+        StatsSyncManager.initNetworkWatcher(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityStarted(activity: Activity) = FocusAppLifecycle.onActivityStarted(activity)
