@@ -41,7 +41,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-class StudyActivity : Activity() {
+class StudyActivity : Activity(), CloudSyncManager.SyncListener {
 
     private var isFa = false
     private var rangeMode = 0
@@ -118,6 +118,7 @@ class StudyActivity : Activity() {
     }
 
     override fun onResume() {
+        CloudSyncManager.addListener(this)
         super.onResume()
         refreshAll()
         liveHandler.removeCallbacks(liveTick)
@@ -125,6 +126,7 @@ class StudyActivity : Activity() {
     }
 
     override fun onPause() {
+        CloudSyncManager.removeListener(this)
         liveHandler.removeCallbacks(liveTick)
         super.onPause()
     }
@@ -144,6 +146,10 @@ class StudyActivity : Activity() {
             "${StudyManager.formatDuration(studyMs, isFa)} ${tr("Today", "امروز")}"
         }
         findViewById<TextView?>(R.id.tvStudyTodayPill)?.text = text
+    }
+
+    override fun onCloudDataUpdated() {
+        if (!isFinishing && !isDestroyed) refreshAll()
     }
 
     private fun refreshAll() {

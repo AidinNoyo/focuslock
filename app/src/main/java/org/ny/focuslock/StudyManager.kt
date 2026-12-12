@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
+import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.UUID
 
@@ -170,18 +171,21 @@ object StudyManager {
         if (!enabled) {
             finalizeActiveSession(context)
         }
+        CloudSyncManager.onLocalMutation(context)
     }
 
     fun isTimelineHorizontal(context: Context): Boolean = prefs(context).getBoolean(KEY_TIMELINE_HORIZONTAL, false)
 
     fun setTimelineHorizontal(context: Context, horizontal: Boolean) {
         prefs(context).edit().putBoolean(KEY_TIMELINE_HORIZONTAL, horizontal).apply()
+        CloudSyncManager.onLocalMutation(context)
     }
 
     fun getSelectedSubjectId(context: Context): String? = prefs(context).getString(KEY_SELECTED, null)
 
     fun setSelectedSubjectId(context: Context, id: String?) {
         prefs(context).edit().putString(KEY_SELECTED, id).apply()
+        CloudSyncManager.onLocalMutation(context)
     }
 
     fun getSelectedSubject(context: Context): StudySubject? {
@@ -212,6 +216,7 @@ object StudyManager {
         val arr = JSONArray()
         list.forEach { arr.put(it) }
         prefs(context).edit().putString(KEY_CUSTOM_COLORS, arr.toString()).apply()
+        CloudSyncManager.onLocalMutation(context)
     }
 
     fun removeCustomColor(context: Context, hex: String) {
@@ -220,6 +225,7 @@ object StudyManager {
         val arr = JSONArray()
         list.forEach { arr.put(it) }
         prefs(context).edit().putString(KEY_CUSTOM_COLORS, arr.toString()).apply()
+        CloudSyncManager.onLocalMutation(context)
     }
 
     fun getAllPaletteColors(context: Context): List<String> =
@@ -237,6 +243,8 @@ object StudyManager {
     }
 
     fun saveSubjects(context: Context, list: List<StudySubject>) {
+        val prevIds = getSubjects(context).map { it.id }.toSet()
+        val newIds = list.map { it.id }.toSet()
         val arr = JSONArray()
         list.forEach { s ->
             arr.put(JSONObject().apply {
@@ -248,6 +256,7 @@ object StudyManager {
         prefs(context).edit().putString(KEY_SUBJECTS, arr.toString()).apply()
         val sel = getSelectedSubjectId(context)
         if (sel != null && list.none { it.id == sel }) setSelectedSubjectId(context, null)
+        CloudSyncManager.recordChanges(context, "study_subjects", prevIds - newIds, newIds - prevIds)
     }
 
     // --- Presets Management ---
@@ -295,6 +304,7 @@ object StudyManager {
         val arr = JSONArray()
         active.forEach { arr.put(it) }
         prefs(context).edit().putString(KEY_ACTIVE_PRESETS, arr.toString()).apply()
+        CloudSyncManager.onLocalMutation(context)
         syncPresetSubjects(context, presetId, enabled)
     }
 
@@ -311,6 +321,7 @@ object StudyManager {
         }
         overrides.put(presetId, arr)
         prefs(context).edit().putString(KEY_PRESET_OVERRIDES, overrides.toString()).apply()
+        CloudSyncManager.onLocalMutation(context)
         if (isPresetEnabled(context, presetId)) {
             syncPresetSubjects(context, presetId, true)
         }
@@ -320,6 +331,7 @@ object StudyManager {
         val overrides = getPresetOverridesJson(context)
         overrides.remove(presetId)
         prefs(context).edit().putString(KEY_PRESET_OVERRIDES, overrides.toString()).apply()
+        CloudSyncManager.onLocalMutation(context)
         if (isPresetEnabled(context, presetId)) {
             syncPresetSubjects(context, presetId, true)
         }
@@ -380,8 +392,11 @@ object StudyManager {
     }
 
     fun saveSessions(context: Context, list: List<StudySession>) {
+        val prevIds = getSessions(context).map { it.id }.toSet()
+        val cleanList = list.filter { !it.isLive }
+        val newIds = cleanList.map { it.id }.toSet()
         val arr = JSONArray()
-        list.filter { !it.isLive }.forEach { s ->
+        cleanList.forEach { s ->
             arr.put(JSONObject().apply {
                 put("id", s.id)
                 put("subjectId", s.subjectId)
@@ -398,6 +413,8 @@ object StudyManager {
             })
         }
         prefs(context).edit().putString(KEY_SESSIONS, arr.toString()).apply()
+        CloudSyncManager.recordTodayStats(context)
+        CloudSyncManager.recordChanges(context, "study_sessions", prevIds - newIds, newIds - prevIds)
     }
 
     fun updateSessionNote(context: Context, sessionId: String, note: String, isLive: Boolean = false) {
@@ -579,6 +596,83 @@ object StudyManager {
         return getSessionsWithLive(context)
             .filter { it.subjectId == subjectId }
             .sumOf { it.effectiveStudyMillisIn(dayStart, dayEnd) }
+    }
+
+    fun getStudyMillisForDayKey(context: Context, dayKey: String): Long {
+        return try {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(dayKey) ?: return 0L
+            val cal = Calendar.getInstance().apply {
+                time = d
+                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            val dayStart = cal.timeInMillis
+            val dayEnd = dayStart + 86_400_000L
+            getSessions(context).sumOf { it.effectiveStudyMillisIn(dayStart, dayEnd) }
+        } catch (_: Exception) { 0L }
+    }
+
+    internal fun hasAnyUserData(context: Context): Boolean {
+        return isStudyModeEnabled(context) ||
+            getSubjects(context).isNotEmpty() ||
+            getSessions(context).isNotEmpty() ||
+            getCustomColors(context).isNotEmpty() ||
+            getActivePresetIds(context).isNotEmpty() ||
+            getPresetOverridesJson(context).length() > 0
+    }
+
+    internal fun exportCloudJson(context: Context): JSONObject {
+        val p = prefs(context)
+        val subjArr = try { JSONArray(p.getString(KEY_SUBJECTS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val sessArr = try { JSONArray(p.getString(KEY_SESSIONS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val colArr = try { JSONArray(p.getString(KEY_CUSTOM_COLORS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val preArr = try { JSONArray(p.getString(KEY_ACTIVE_PRESETS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val ovrObj = getPresetOverridesJson(context)
+        return JSONObject().apply {
+            put("study_mode_enabled", isStudyModeEnabled(context))
+            val sel = getSelectedSubjectId(context)
+            if (sel != null) put("selected_subject_id", sel) else put("selected_subject_id", JSONObject.NULL)
+            put("timeline_horizontal", isTimelineHorizontal(context))
+            put("custom_colors", colArr)
+            put("active_presets", preArr)
+            put("preset_overrides", ovrObj)
+            put("subjects", subjArr)
+            put("sessions", sessArr)
+            put("updated_at", System.currentTimeMillis() / 1000L)
+        }
+    }
+
+    internal fun importCloudJsonSilent(context: Context, obj: JSONObject) {
+        val p = prefs(context)
+        val sel = obj.optString("selected_subject_id", "").trim().takeIf { it.isNotEmpty() && !obj.isNull("selected_subject_id") }
+        p.edit()
+            .putBoolean(KEY_MODE, obj.optBoolean("study_mode_enabled", false))
+            .putString(KEY_SELECTED, sel)
+            .putBoolean(KEY_TIMELINE_HORIZONTAL, obj.optBoolean("timeline_horizontal", false))
+            .putString(KEY_CUSTOM_COLORS, (obj.optJSONArray("custom_colors") ?: JSONArray()).toString())
+            .putString(KEY_ACTIVE_PRESETS, (obj.optJSONArray("active_presets") ?: JSONArray()).toString())
+            .putString(KEY_PRESET_OVERRIDES, (obj.optJSONObject("preset_overrides") ?: JSONObject()).toString())
+            .putString(KEY_SUBJECTS, (obj.optJSONArray("subjects") ?: JSONArray()).toString())
+            .putString(KEY_SESSIONS, (obj.optJSONArray("sessions") ?: JSONArray()).toString())
+            .apply()
+    }
+
+    internal fun clearUserDataSilent(context: Context) {
+        prefs(context).edit()
+            .putBoolean(KEY_MODE, false)
+            .remove(KEY_SELECTED)
+            .putString(KEY_SUBJECTS, "[]")
+            .putString(KEY_SESSIONS, "[]")
+            .putString(KEY_CUSTOM_COLORS, "[]")
+            .putString(KEY_ACTIVE_PRESETS, "[]")
+            .remove(KEY_PRESET_OVERRIDES)
+            .remove(KEY_ACTIVE_START)
+            .remove(KEY_ACTIVE_SUBJ)
+            .remove(KEY_ACTIVE_ID)
+            .remove(KEY_ACTIVE_BREAKS)
+            .remove(KEY_ACTIVE_BREAK_START)
+            .remove(KEY_ACTIVE_NOTE)
+            .apply()
     }
 
     fun formatDuration(ms: Long, isFa: Boolean): String {

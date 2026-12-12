@@ -27,7 +27,7 @@ object AuthApi {
     private const val KEY_ENC_BAN = "enc_ban_v1"
     private const val KEY_ENC_STATS = "enc_stats_v1"
     private const val KEY_CLIENT_ID = "presence_client_id"
-    private const val MAX_RESPONSE_BYTES = 1024 * 1024
+    private const val MAX_RESPONSE_BYTES = 3 * 1024 * 1024
 
     private val io = Executors.newSingleThreadExecutor()
     private val presenceIo = Executors.newSingleThreadExecutor()
@@ -82,6 +82,21 @@ object AuthApi {
         val devices: List<DeviceSession> = emptyList(),
         val available: Boolean = false,
         val valid: Boolean = false
+    )
+
+    data class CloudSyncResult(
+        val ok: Boolean,
+        val message: String,
+        val exists: Boolean = false,
+        val revision: Long = 0L,
+        val updatedAt: Long = 0L,
+        val data: JSONObject? = null,
+        val tombstones: JSONObject? = null,
+        val statsToday: StatsSummary? = null,
+        val networkError: Boolean = false,
+        val unauthorized: Boolean = false,
+        val banned: Boolean = false,
+        val banReason: String = ""
     )
 
     fun getGoogleClientId(ctx: Context): String {
@@ -755,6 +770,99 @@ object AuthApi {
                 Result(false, "Offline", networkError = true)
             }
             runUiSafe(ctx) { onDone(result) }
+        }
+    }
+
+    fun fetchCloudStateSync(ctx: Context): CloudSyncResult {
+        val token = getToken(ctx) ?: return CloudSyncResult(false, "Unauthorized", unauthorized = true)
+        return try {
+            val c = (URL("$SERVER_ORIGIN/api/data/state").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 9000
+                readTimeout = 12000
+                instanceFollowRedirects = false
+                requestMethod = "GET"
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            val code = c.responseCode
+            val text = readBounded(if (code in 200..299) c.inputStream else c.errorStream)
+            c.disconnect()
+            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+            val bannedRes = checkBannedError(ctx, code, json)
+            if (bannedRes != null) {
+                openBlockedScreen(ctx)
+                return CloudSyncResult(false, bannedRes.message, banned = true, banReason = bannedRes.banReason)
+            }
+            when {
+                code == 401 -> {
+                    clearLocalSession(ctx)
+                    CloudSyncResult(false, "Session expired", unauthorized = true)
+                }
+                code in 200..299 && json.optBoolean("ok", false) -> {
+                    val stats = json.optJSONObject("stats_today")?.let { parseStats(it) }
+                    saveStatsOnly(ctx, stats)
+                    CloudSyncResult(
+                        ok = true,
+                        message = "OK",
+                        exists = json.optBoolean("exists", false),
+                        revision = json.optLong("revision", 0L),
+                        updatedAt = json.optLong("updated_at", 0L),
+                        data = json.optJSONObject("data"),
+                        tombstones = json.optJSONObject("tombstones"),
+                        statsToday = stats
+                    )
+                }
+                else -> CloudSyncResult(false, json.optString("message", "Fetch failed"))
+            }
+        } catch (_: Exception) {
+            CloudSyncResult(false, "Network error", networkError = true)
+        }
+    }
+
+    fun pushCloudSync(ctx: Context, payload: JSONObject): CloudSyncResult {
+        val token = getToken(ctx) ?: return CloudSyncResult(false, "Unauthorized", unauthorized = true)
+        return try {
+            val c = (URL("$SERVER_ORIGIN/api/data/sync").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 9000
+                readTimeout = 14000
+                instanceFollowRedirects = false
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            OutputStreamWriter(c.outputStream, Charsets.UTF_8).use { it.write(payload.toString()) }
+            val code = c.responseCode
+            val text = readBounded(if (code in 200..299) c.inputStream else c.errorStream)
+            c.disconnect()
+            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+            val bannedRes = checkBannedError(ctx, code, json)
+            if (bannedRes != null) {
+                openBlockedScreen(ctx)
+                return CloudSyncResult(false, bannedRes.message, banned = true, banReason = bannedRes.banReason)
+            }
+            when {
+                code == 401 -> {
+                    clearLocalSession(ctx)
+                    CloudSyncResult(false, "Session expired", unauthorized = true)
+                }
+                code in 200..299 && json.optBoolean("ok", false) -> {
+                    val stats = json.optJSONObject("stats_today")?.let { parseStats(it) }
+                    saveStatsOnly(ctx, stats)
+                    CloudSyncResult(
+                        ok = true,
+                        message = "Synced",
+                        exists = true,
+                        revision = json.optLong("revision", 0L),
+                        updatedAt = json.optLong("updated_at", 0L),
+                        data = json.optJSONObject("data"),
+                        tombstones = json.optJSONObject("tombstones"),
+                        statsToday = stats
+                    )
+                }
+                else -> CloudSyncResult(false, json.optString("message", "Sync failed"))
+            }
+        } catch (_: Exception) {
+            CloudSyncResult(false, "Network error", networkError = true)
         }
     }
 

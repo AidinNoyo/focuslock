@@ -54,7 +54,7 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.min
 
-class ProfileActivity : Activity() {
+class ProfileActivity : Activity(), CloudSyncManager.SyncListener {
     companion object {
         private const val REQ_PICK_ONB_PHOTO = 4101
         private const val REQ_PICK_PROFILE_PHOTO = 4102
@@ -131,6 +131,7 @@ class ProfileActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        CloudSyncManager.addListener(this)
         if (AuthApi.isBanned(this)) {
             AuthApi.openBlockedScreen(this)
             finish()
@@ -138,6 +139,17 @@ class ProfileActivity : Activity() {
         }
         render()
         if (!inOnboarding) syncProfileAndStats()
+    }
+
+    override fun onPause() {
+        CloudSyncManager.removeListener(this)
+        super.onPause()
+    }
+
+    override fun onCloudDataUpdated() {
+        if (!isFinishing && !isDestroyed && AuthApi.isLoggedIn(this)) {
+            renderStatsCards()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -248,6 +260,7 @@ class ProfileActivity : Activity() {
                 }
             }
         }
+        CloudSyncManager.maybeSyncOnResume(applicationContext)
         StatsSyncManager.maybeSyncInBackground(applicationContext)
     }
 
@@ -513,6 +526,13 @@ class ProfileActivity : Activity() {
                     } else {
                         Toast.makeText(this, tr("Welcome back!", "خوش آمدید!"), Toast.LENGTH_SHORT).show()
                         render()
+                        findViewById<TextView>(R.id.tvSyncStatus).text = tr("Syncing...", "در حال همگام‌سازی...")
+                        CloudSyncManager.bootstrapAfterLogin(this) { ok ->
+                            if (!isFinishing && !isDestroyed) {
+                                renderStatsCards()
+                                findViewById<TextView>(R.id.tvSyncStatus).text = if (ok) tr("Synced", "همگام‌سازی شد") else tr("Offline", "آفلاین")
+                            }
+                        }
                         syncProfileAndStats()
                     }
                 }
@@ -715,6 +735,13 @@ class ProfileActivity : Activity() {
                     Toast.LENGTH_SHORT
                 ).show()
                 render()
+                findViewById<TextView>(R.id.tvSyncStatus).text = tr("Syncing...", "در حال همگام‌سازی...")
+                CloudSyncManager.bootstrapAfterLogin(this) { ok ->
+                    if (!isFinishing && !isDestroyed) {
+                        renderStatsCards()
+                        findViewById<TextView>(R.id.tvSyncStatus).text = if (ok) tr("Synced", "همگام‌سازی شد") else tr("Offline", "آفلاین")
+                    }
+                }
                 StatsSyncManager.syncNow(this) {}
             } else {
                 val msg = if (r.networkError)
@@ -1342,10 +1369,15 @@ class ProfileActivity : Activity() {
             textSize = 13.5f
             setTypeface(null, android.graphics.Typeface.BOLD)
             setOnClickListener {
-                dlg.dismiss()
-                AuthApi.logout(this@ProfileActivity)
-                clearCredentialStateQuietly()
-                render()
+                isEnabled = false
+                text = tr("Saving...", "در حال ذخیره...")
+                CloudSyncManager.prepareAndLogout(this@ProfileActivity) {
+                    if (!isFinishing && !isDestroyed) {
+                        dlg.dismiss()
+                        clearCredentialStateQuietly()
+                        render()
+                    }
+                }
             }
         }
         btnRow.addView(btnCancel)

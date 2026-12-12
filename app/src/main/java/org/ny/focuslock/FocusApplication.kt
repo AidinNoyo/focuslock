@@ -22,6 +22,24 @@ object FocusAppLifecycle {
     private fun isExcludedActivity(activity: Activity): Boolean =
         activity is BlockedActivity || activity is AccountBlockedActivity
 
+    private fun isLoginExemptActivity(activity: Activity): Boolean =
+        activity is MainActivity ||
+            activity is ProfileActivity ||
+            activity is AccountBlockedActivity ||
+            activity is BlockedActivity ||
+            activity is AlarmActivity
+
+    private fun redirectToMainForLogin(activity: Activity) {
+        try {
+            val intent = Intent(activity, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            activity.startActivity(intent)
+        } catch (_: Exception) {
+        }
+        activity.finish()
+    }
+
     fun isInsideApp(context: Context): Boolean {
         if (resumedUiActivities.isEmpty()) return false
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -38,6 +56,10 @@ object FocusAppLifecycle {
             activity.finish()
             return
         }
+        if (!isLoginExemptActivity(activity) && !AuthApi.isLoggedIn(activity)) {
+            redirectToMainForLogin(activity)
+            return
+        }
         cancelLeaveCheck()
     }
 
@@ -48,8 +70,13 @@ object FocusAppLifecycle {
             activity.finish()
             return
         }
+        if (!isLoginExemptActivity(activity) && !AuthApi.isLoggedIn(activity)) {
+            redirectToMainForLogin(activity)
+            return
+        }
         resumedUiActivities.add(activity.javaClass.name)
         AppUpdateChecker.maybeCheckInBackground(activity.applicationContext)
+        CloudSyncManager.maybeSyncOnResume(activity.applicationContext)
         StatsSyncManager.maybeSyncInBackground(activity.applicationContext)
         cancelLeaveCheck()
         if (FocusStateManager.isRunning(activity)) {
@@ -104,6 +131,7 @@ class FocusApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         AppUpdateChecker.initNetworkWatcher(this)
+        CloudSyncManager.initNetworkWatcher(this)
         StatsSyncManager.initNetworkWatcher(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}

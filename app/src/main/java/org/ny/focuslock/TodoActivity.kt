@@ -31,7 +31,7 @@ import android.widget.Toast
 import java.util.Calendar
 import java.util.UUID
 
-class TodoActivity : Activity() {
+class TodoActivity : Activity(), CloudSyncManager.SyncListener {
 
     private var isFa = false
     private var selectedFolderFilter: String = TodoManager.FOLDER_ALL
@@ -207,8 +207,18 @@ class TodoActivity : Activity() {
     }
 
     override fun onResume() {
+        CloudSyncManager.addListener(this)
         super.onResume()
         refreshAll()
+    }
+
+    override fun onPause() {
+        CloudSyncManager.removeListener(this)
+        super.onPause()
+    }
+
+    override fun onCloudDataUpdated() {
+        if (!isFinishing && !isDestroyed) refreshAll()
     }
 
     override fun finish() {

@@ -70,7 +70,8 @@ data class TodoItem(
     val focusMinutes: Int = 25,
     val linkedSubjectId: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 object TodoManager {
@@ -98,6 +99,9 @@ object TodoManager {
 
     fun setSelectedFolderFilter(context: Context, filter: String) {
         prefs(context).edit().putString(KEY_SELECTED_FOLDER, filter).apply()
+        if (!CloudSyncManager.isSuppressed()) {
+            CloudSyncManager.onLocalMutation(context)
+        }
     }
 
     fun getFolders(context: Context): List<TodoFolder> {
@@ -122,6 +126,7 @@ object TodoManager {
     }
 
     fun saveFolders(context: Context, list: List<TodoFolder>) {
+        val prevIds = getFolders(context).map { it.id }.toSet()
         val arr = JSONArray()
         list.forEach { f ->
             arr.put(JSONObject().apply {
@@ -132,6 +137,10 @@ object TodoManager {
             })
         }
         prefs(context).edit().putString(KEY_FOLDERS, arr.toString()).apply()
+        if (!CloudSyncManager.isSuppressed()) {
+            val newIds = list.map { it.id }.toSet()
+            CloudSyncManager.recordChanges(context, "todo_folders", prevIds - newIds, newIds - prevIds)
+        }
     }
 
     fun addOrUpdateFolder(context: Context, folder: TodoFolder): TodoFolder {
@@ -160,10 +169,11 @@ object TodoManager {
         val folders = getFolders(context).filterNot { it.id == folderId }
         saveFolders(context, folders)
         val items = getItems(context)
+        val now = System.currentTimeMillis()
         val updatedItems = if (deleteTasksInside) {
             items.filterNot { it.folderId == folderId }
         } else {
-            items.map { if (it.folderId == folderId) it.copy(folderId = null) else it }
+            items.map { if (it.folderId == folderId) it.copy(folderId = null, updatedAt = now) else it }
         }
         saveItems(context, updatedItems)
         if (getSelectedFolderFilter(context) == folderId) {
@@ -193,6 +203,8 @@ object TodoManager {
                 val subjectStr = o.optString("linkedSubjectId", "").trim()
                 val due = if (o.has("dueAtMillis") && !o.isNull("dueAtMillis")) o.optLong("dueAtMillis", -1L).takeIf { it > 0L } else null
                 val completed = if (o.has("completedAt") && !o.isNull("completedAt")) o.optLong("completedAt", -1L).takeIf { it > 0L } else null
+                val createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                val updatedAt = o.optLong("updatedAt", createdAt)
                 TodoItem(
                     id = id,
                     folderId = folderStr.takeIf { it.isNotEmpty() },
@@ -206,8 +218,9 @@ object TodoManager {
                     subtasks = subtasks,
                     focusMinutes = o.optInt("focusMinutes", 25).coerceIn(1, 720),
                     linkedSubjectId = subjectStr.takeIf { it.isNotEmpty() },
-                    createdAt = o.optLong("createdAt", System.currentTimeMillis()),
-                    completedAt = completed
+                    createdAt = createdAt,
+                    completedAt = completed,
+                    updatedAt = updatedAt
                 )
             }
         } catch (_: Exception) {
@@ -216,6 +229,7 @@ object TodoManager {
     }
 
     fun saveItems(context: Context, list: List<TodoItem>) {
+        val prevIds = getItems(context).map { it.id }.toSet()
         val arr = JSONArray()
         list.forEach { item ->
             arr.put(JSONObject().apply {
@@ -241,21 +255,28 @@ object TodoManager {
                 put("linkedSubjectId", item.linkedSubjectId ?: "")
                 put("createdAt", item.createdAt)
                 if (item.completedAt != null) put("completedAt", item.completedAt) else put("completedAt", JSONObject.NULL)
+                put("updatedAt", item.updatedAt)
             })
         }
         prefs(context).edit().putString(KEY_ITEMS, arr.toString()).apply()
+        if (!CloudSyncManager.isSuppressed()) {
+            val newIds = list.map { it.id }.toSet()
+            CloudSyncManager.recordTodayStats(context)
+            CloudSyncManager.recordChanges(context, "todo_items", prevIds - newIds, newIds - prevIds)
+        }
     }
 
     fun addOrUpdateItem(context: Context, item: TodoItem): TodoItem {
+        val stamped = item.copy(updatedAt = System.currentTimeMillis())
         val current = getItems(context).toMutableList()
-        val idx = current.indexOfFirst { it.id == item.id }
+        val idx = current.indexOfFirst { it.id == stamped.id }
         if (idx >= 0) {
-            current[idx] = item
+            current[idx] = stamped
         } else {
-            current.add(0, item)
+            current.add(0, stamped)
         }
         saveItems(context, current)
-        return item
+        return stamped
     }
 
     fun toggleItemDone(context: Context, itemId: String): Boolean {
@@ -264,9 +285,11 @@ object TodoManager {
         if (idx < 0) return false
         val old = list[idx]
         val nextDone = !old.isDone
+        val now = System.currentTimeMillis()
         list[idx] = old.copy(
             isDone = nextDone,
-            completedAt = if (nextDone) System.currentTimeMillis() else null
+            completedAt = if (nextDone) now else null,
+            updatedAt = now
         )
         saveItems(context, list)
         return nextDone
@@ -278,7 +301,7 @@ object TodoManager {
         if (idx < 0) return false
         val old = list[idx]
         val next = !old.isPinned
-        list[idx] = old.copy(isPinned = next)
+        list[idx] = old.copy(isPinned = next, updatedAt = System.currentTimeMillis())
         saveItems(context, list)
         return next
     }
@@ -291,7 +314,7 @@ object TodoManager {
         val updatedSubs = old.subtasks.map { s ->
             if (s.id == subtaskId) s.copy(isDone = !s.isDone) else s
         }
-        list[idx] = old.copy(subtasks = updatedSubs)
+        list[idx] = old.copy(subtasks = updatedSubs, updatedAt = System.currentTimeMillis())
         saveItems(context, list)
     }
 
@@ -381,5 +404,34 @@ object TodoManager {
         c.set(Calendar.SECOND, 0)
         c.set(Calendar.MILLISECOND, 0)
         return c.timeInMillis
+    }
+
+    fun hasAnyUserData(context: Context): Boolean =
+        getFolders(context).isNotEmpty() || getItems(context).isNotEmpty()
+
+    fun clearUserDataSilent(context: Context) {
+        CloudSyncManager.runSuppressingMutations {
+            prefs(context).edit().clear().apply()
+        }
+    }
+
+    fun exportCloudJson(context: Context): JSONObject {
+        val p = prefs(context)
+        return JSONObject().apply {
+            put("selected_folder", getSelectedFolderFilter(context))
+            put("folders", try { JSONArray(p.getString(KEY_FOLDERS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
+            put("items", try { JSONArray(p.getString(KEY_ITEMS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
+        }
+    }
+
+    fun importCloudJsonSilent(context: Context, obj: JSONObject) {
+        CloudSyncManager.runSuppressingMutations {
+            val ed = prefs(context).edit()
+            val sel = obj.optString("selected_folder", FOLDER_ALL).trim().ifEmpty { FOLDER_ALL }
+            ed.putString(KEY_SELECTED_FOLDER, sel)
+            ed.putString(KEY_FOLDERS, (obj.optJSONArray("folders") ?: JSONArray()).toString())
+            ed.putString(KEY_ITEMS, (obj.optJSONArray("items") ?: JSONArray()).toString())
+            ed.apply()
+        }
     }
 }

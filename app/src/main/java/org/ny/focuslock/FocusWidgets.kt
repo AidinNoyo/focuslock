@@ -47,7 +47,22 @@ object WidgetActions {
         }
     }
 
+    internal fun ensureAuthOrOpenGate(ctx: Context): Boolean {
+        if (AuthApi.isBanned(ctx)) {
+            AuthApi.openBlockedScreen(ctx)
+            return false
+        }
+        if (!AuthApi.isLoggedIn(ctx)) {
+            try {
+                ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            } catch (_: Exception) {}
+            return false
+        }
+        return true
+    }
+
     fun startTimerSession(ctx: Context, minutes: Int): Boolean {
+        if (!ensureAuthOrOpenGate(ctx)) return false
         if (FocusStateManager.isRunning(ctx)) return false
         if (!FocusStateManager.isAccessibilityEnabled(ctx) || FocusStateManager.getBlockedPackages(ctx).isEmpty()) {
             try {
@@ -67,6 +82,7 @@ object WidgetActions {
     }
 
     fun startStopwatchSession(ctx: Context): Boolean {
+        if (!ensureAuthOrOpenGate(ctx)) return false
         if (FocusStateManager.isRunning(ctx)) return false
         if (!FocusStateManager.isAccessibilityEnabled(ctx) || FocusStateManager.getBlockedPackages(ctx).isEmpty()) {
             try {
@@ -86,6 +102,7 @@ object WidgetActions {
     }
 
     fun stopSessionSafe(ctx: Context) {
+        if (!ensureAuthOrOpenGate(ctx)) return
         if (!FocusStateManager.isRunning(ctx)) return
         if (FocusStateManager.isStopBlockedByStrict(ctx)) return
         FocusStateManager.stopSession(ctx)
@@ -96,6 +113,7 @@ object WidgetActions {
     }
 
     fun toggleBreakSafe(ctx: Context) {
+        if (!ensureAuthOrOpenGate(ctx)) return
         if (!FocusStateManager.isRunning(ctx) || !StudyManager.isStudyModeEnabled(ctx)) return
         StudyManager.toggleBreak(ctx)
         try {
@@ -104,6 +122,7 @@ object WidgetActions {
     }
 
     fun add5MinSafe(ctx: Context) {
+        if (!ensureAuthOrOpenGate(ctx)) return
         if (FocusStateManager.extendRunningTimer(ctx, 5)) {
             try {
                 FocusTimerService.syncVisibility(ctx)
@@ -548,6 +567,7 @@ class StudySubjectsWidget : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             WidgetActions.ACTION_SELECT_SUBJECT -> {
+                if (!WidgetActions.ensureAuthOrOpenGate(context)) return
                 if (!FocusStateManager.isRunning(context)) {
                     val sid = intent.getStringExtra(WidgetActions.EXTRA_SUBJECT_ID)
                     if (!sid.isNullOrBlank()) {
@@ -561,6 +581,7 @@ class StudySubjectsWidget : AppWidgetProvider() {
                 if (FocusStateManager.isRunning(context)) {
                     WidgetActions.stopSessionSafe(context)
                 } else {
+                    if (!WidgetActions.ensureAuthOrOpenGate(context)) return
                     StudyManager.setStudyModeEnabled(context, true)
                     WidgetActions.startTimerSession(context, 25)
                 }

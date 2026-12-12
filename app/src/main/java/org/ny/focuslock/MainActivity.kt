@@ -6,10 +6,13 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.PorterDuff
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.Network
@@ -22,19 +25,24 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.transition.TransitionManager
+import android.view.Gravity
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.Window
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 
-class MainActivity : Activity() {
+class MainActivity : Activity(), CloudSyncManager.SyncListener {
 
     private lateinit var rootContainer: FrameLayout
     private lateinit var rootMain: LinearLayout
@@ -106,6 +114,8 @@ class MainActivity : Activity() {
     private var timerMinutes = 25
     private var currentLang = "en"
     private var isMenuOpen = false
+    private var forceLoginDialog: Dialog? = null
+    private var suppressSwitchEvents = false
     private var lastOnlineCount: Int = -1
     private val presenceHandler = Handler(Looper.getMainLooper())
     private var netCallback: ConnectivityManager.NetworkCallback? = null
@@ -348,6 +358,10 @@ class MainActivity : Activity() {
     }
 
     private fun openPageWithSlide(cls: Class<*>) {
+        if (!AuthApi.isLoggedIn(this) && cls != ProfileActivity::class.java) {
+            showForceLoginDialog()
+            return
+        }
         val intent = Intent(this, cls)
         val opts = ActivityOptions.makeCustomAnimation(
             this,
@@ -509,6 +523,7 @@ class MainActivity : Activity() {
         btnCustomTime.setOnClickListener { showCustomMinutesDialog() }
 
         swPornBlocker.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSwitchEvents) return@setOnCheckedChangeListener
             val strings = AppStrings.get(currentLang)
             if (isChecked && !FocusStateManager.isAccessibilityEnabled(this)) {
                 Toast.makeText(this, strings.toastNeedAccessibility, Toast.LENGTH_SHORT).show()
@@ -520,6 +535,7 @@ class MainActivity : Activity() {
         }
 
         swStrictMode.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSwitchEvents) return@setOnCheckedChangeListener
             if (!FocusStateManager.isRunning(this)) {
                 FocusStateManager.setStrictModeEnabled(this, isChecked)
                 updateSwitchRowAppearance(rowStrictMode, swStrictMode, isChecked, animate = true)
@@ -529,12 +545,17 @@ class MainActivity : Activity() {
         }
 
         swKeepAwake.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressSwitchEvents) return@setOnCheckedChangeListener
             FocusStateManager.setKeepAwakeEnabled(this, isChecked)
             applyKeepAwakeFlag(isChecked)
             updateSwitchRowAppearance(rowKeepAwake, swKeepAwake, isChecked, animate = true)
         }
 
         btnStartStop.setOnClickListener {
+            if (!AuthApi.isLoggedIn(this)) {
+                showForceLoginDialog()
+                return@setOnClickListener
+            }
             val strings = AppStrings.get(currentLang)
             val running = FocusStateManager.isRunning(this)
             if (running) {
@@ -816,10 +837,24 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        CloudSyncManager.addListener(this)
+        if (AuthApi.isBanned(this)) {
+            dismissForceLoginDialog()
+            AuthApi.openBlockedScreen(this)
+            finish()
+            return
+        }
         val savedLang = FocusStateManager.getLanguage(this)
         if (savedLang != currentLang) {
             currentLang = savedLang
             applyLanguage()
+        }
+        if (!AuthApi.isLoggedIn(this)) {
+            showForceLoginDialog()
+        } else {
+            dismissForceLoginDialog()
+            syncSwitchesFromPrefs()
+            CloudSyncManager.maybeSyncOnResume(applicationContext)
         }
         refreshPermissionBanner(force = true)
         permHandler.removeCallbacks(permPollRunnable)
@@ -838,6 +873,7 @@ class MainActivity : Activity() {
     }
 
     override fun onPause() {
+        CloudSyncManager.removeListener(this)
         stopPresenceMonitor()
         handler.removeCallbacks(ticker)
         permHandler.removeCallbacks(permPollRunnable)
@@ -923,6 +959,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        dismissForceLoginDialog()
         StudyUiHelper.dismissPopup()
         super.onDestroy()
     }
@@ -1005,6 +1042,10 @@ class MainActivity : Activity() {
                 outlineAmbientShadowColor = android.graphics.Color.parseColor("#3310B981")
             }
             setOnClickListener {
+                if (!AuthApi.isLoggedIn(this@MainActivity)) {
+                    showForceLoginDialog()
+                    return@setOnClickListener
+                }
                 startActivity(android.content.Intent(this@MainActivity, StudyActivity::class.java))
                 overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
             }
@@ -1045,6 +1086,10 @@ class MainActivity : Activity() {
                 outlineAmbientShadowColor = android.graphics.Color.parseColor("#3310B981")
             }
             setOnClickListener {
+                if (!AuthApi.isLoggedIn(this@MainActivity)) {
+                    showForceLoginDialog()
+                    return@setOnClickListener
+                }
                 startActivity(android.content.Intent(this@MainActivity, TodoActivity::class.java))
                 @Suppress("DEPRECATION")
                 overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left)
@@ -1073,5 +1118,176 @@ class MainActivity : Activity() {
             setTextColor(android.graphics.Color.parseColor(if (pending > 0) "#34D399" else "#94A3B8"))
         }
         findViewById<android.widget.TextView?>(R.id.tvMenuTodo)?.text = if (fa) "لیست کارها" else "To-Do List"
+    }
+
+    private fun syncSwitchesFromPrefs() {
+        suppressSwitchEvents = true
+        try {
+            val porn = FocusStateManager.isPornBlockerEnabled(this)
+            val strict = FocusStateManager.isStrictModeEnabled(this)
+            val awake = FocusStateManager.isKeepAwakeEnabled(this)
+            if (swPornBlocker.isChecked != porn) swPornBlocker.isChecked = porn
+            if (swStrictMode.isChecked != strict) swStrictMode.isChecked = strict
+            if (swKeepAwake.isChecked != awake) swKeepAwake.isChecked = awake
+            applyKeepAwakeFlag(awake)
+            updateSwitchRowAppearance(rowPornBlocker, swPornBlocker, porn, animate = false)
+            updateSwitchRowAppearance(rowStrictMode, swStrictMode, strict, animate = false)
+            updateSwitchRowAppearance(rowKeepAwake, swKeepAwake, awake, animate = false)
+        } finally {
+            suppressSwitchEvents = false
+        }
+    }
+
+    override fun onCloudDataUpdated() {
+        if (isFinishing || isDestroyed) return
+        val savedLang = FocusStateManager.getLanguage(this)
+        if (savedLang != currentLang) {
+            currentLang = savedLang
+            applyLanguage()
+        } else {
+            updateStats()
+            updateClockAndState()
+            refreshStudyDashboard()
+            refreshTodoDashboard()
+            refreshBentoDashboard()
+        }
+        syncSwitchesFromPrefs()
+        try { WidgetActions.refreshAll(this) } catch (_: Exception) {}
+    }
+
+    private fun showForceLoginDialog() {
+        if (isFinishing || isDestroyed) return
+        if (forceLoginDialog?.isShowing == true) return
+        val fa = (FocusStateManager.getLanguage(this) == "fa")
+        val dp = { v: Int -> UiUtils.dpToPx(this, v) }
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                moveTaskToBack(true)
+                true
+            } else keyCode == KeyEvent.KEYCODE_BACK
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_dialog)
+            setPadding(dp(22), dp(22), dp(22), dp(22))
+            layoutDirection = if (fa) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        }
+
+        val topRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val badge = FrameLayout(this).apply {
+            setBackgroundResource(R.drawable.bg_avatar_ring)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            val ic = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_lock)
+                setColorFilter(Color.parseColor("#34D399"), PorterDuff.Mode.SRC_IN)
+                layoutParams = FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER)
+            }
+            addView(ic)
+        }
+        val spacer = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        }
+        val langBtn = TextView(this).apply {
+            text = if (fa) "EN" else "FA"
+            textSize = 11.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#A7F3D0"))
+            setBackgroundResource(R.drawable.bg_pill_badge)
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            setOnClickListener {
+                val nextLang = if (fa) "en" else "fa"
+                FocusStateManager.setLanguage(this@MainActivity, nextLang)
+                currentLang = nextLang
+                applyLanguage()
+                dismissForceLoginDialog()
+                showForceLoginDialog()
+            }
+        }
+        topRow.addView(badge)
+        topRow.addView(spacer)
+        topRow.addView(langBtn)
+        root.addView(topRow)
+
+        val tvTitle = TextView(this).apply {
+            text = if (fa) "ورود به حساب کاربری الزامی است" else "Account Required"
+            textSize = 19f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#ECFDF5"))
+            setPadding(0, dp(16), 0, dp(6))
+        }
+        root.addView(tvTitle)
+
+        val tvDesc = TextView(this).apply {
+            text = if (fa) {
+                "برای استفاده از NyFocusLock ابتدا باید وارد حساب کاربری شوید یا اکانت بسازید. تمام تایم‌های فوکوس، مطالعه و تسک‌ها روی سرور ذخیره می‌شوند."
+            } else {
+                "Please sign in or create an account to use NyFocusLock. Your focus time, study stats, and tasks are synced safely with your account."
+            }
+            textSize = 13.5f
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setTextColor(Color.parseColor("#CBD5E1"))
+        }
+        root.addView(tvDesc)
+
+        val noteBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_glass_inner)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(14) }
+        }
+        val tvNote = TextView(this).apply {
+            text = if (fa) {
+                "• اگر قبلاً روی این گوشی آمار داشتید، بعد از ورود خودکار با حسابتان ادغام می‌شود.\n• بدون اینترنت نیز داده‌ها موقتاً ذخیره و پس از اتصال ارسال می‌شوند."
+            } else {
+                "• Existing local stats on this phone merge automatically once signed in.\n• Offline changes queue locally and sync automatically when online."
+            }
+            textSize = 12f
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setTextColor(Color.parseColor("#94A3B8"))
+        }
+        noteBox.addView(tvNote)
+        root.addView(noteBox)
+
+        val ctaBtn = Button(this).apply {
+            text = if (fa) "ورود / ساخت حساب کاربری" else "Sign In / Create Account"
+            isAllCaps = false
+            textSize = 14.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(Color.parseColor("#022C22"))
+            setBackgroundResource(R.drawable.bg_btn_emerald)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply {
+                topMargin = dp(18)
+            }
+            setOnClickListener {
+                dismissForceLoginDialog()
+                openPageWithSlide(ProfileActivity::class.java)
+            }
+        }
+        root.addView(ctaBtn)
+
+        dialog.setContentView(root)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val w = (resources.displayMetrics.widthPixels * 0.90f).toInt().coerceAtMost(dp(420))
+            setLayout(w, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        forceLoginDialog = dialog
+        dialog.show()
+    }
+
+    private fun dismissForceLoginDialog() {
+        try { forceLoginDialog?.dismiss() } catch (_: Exception) {}
+        forceLoginDialog = null
     }
 }

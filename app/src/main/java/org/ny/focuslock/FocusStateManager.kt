@@ -106,6 +106,7 @@ object FocusStateManager {
 
     fun setLanguage(context: Context, lang: String) {
         prefs(context).edit().putString(KEY_LANGUAGE, lang).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isStrictModeEnabled(context: Context): Boolean =
@@ -113,6 +114,7 @@ object FocusStateManager {
 
     fun setStrictModeEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_STRICT_MODE, enabled).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isKeepAwakeEnabled(context: Context): Boolean =
@@ -120,6 +122,7 @@ object FocusStateManager {
 
     fun setKeepAwakeEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_KEEP_AWAKE, enabled).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isPornBlockerEnabled(context: Context): Boolean =
@@ -127,6 +130,7 @@ object FocusStateManager {
 
     fun setPornBlockerEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_PORN_BLOCKER, enabled).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isSortByUsage(context: Context): Boolean =
@@ -134,6 +138,7 @@ object FocusStateManager {
 
     fun setSortByUsage(context: Context, byUsage: Boolean) {
         prefs(context).edit().putBoolean(KEY_SORT_BY_USAGE, byUsage).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     // --- Website Blocker ---
@@ -142,6 +147,7 @@ object FocusStateManager {
 
     fun setWebBlockerEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_WEB_BLOCKER_ENABLED, enabled).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isWebBlockerAlways(context: Context): Boolean =
@@ -149,6 +155,7 @@ object FocusStateManager {
 
     fun setWebBlockerAlways(context: Context, always: Boolean) {
         prefs(context).edit().putBoolean(KEY_WEB_BLOCKER_ALWAYS, always).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun getBlockedWebsites(context: Context): Set<String> =
@@ -156,6 +163,7 @@ object FocusStateManager {
 
     fun setBlockedWebsites(context: Context, sites: Set<String>) {
         prefs(context).edit().putStringSet(KEY_BLOCKED_WEBSITES, sites.toSet()).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun getActiveBlockedWebsites(context: Context): Set<String> {
@@ -289,6 +297,7 @@ object FocusStateManager {
 
     fun setBlockedPackages(context: Context, packages: Set<String>) {
         prefs(context).edit().putStringSet(KEY_BLOCKED_PACKAGES, packages.toSet()).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     // --- Groups ---
@@ -321,6 +330,7 @@ object FocusStateManager {
             arr.put(obj)
         }
         prefs(context).edit().putString(KEY_GROUPS, arr.toString()).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     // --- Schedules ---
@@ -369,6 +379,7 @@ object FocusStateManager {
             arr.put(obj)
         }
         prefs(context).edit().putString(KEY_SCHEDULES, arr.toString()).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isScheduleActiveNow(rule: ScheduleRule): Boolean {
@@ -432,6 +443,7 @@ object FocusStateManager {
             arr.put(obj)
         }
         prefs(context).edit().putString(KEY_USAGE_LIMITS, arr.toString()).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     fun isAppBlockedByUsageLimit(context: Context, packageName: String): Boolean {
@@ -544,6 +556,7 @@ object FocusStateManager {
 
     fun clearBlockLogs(context: Context) {
         prefs(context).edit().putString(KEY_BLOCK_LOGS, "[]").apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     private fun saveBlockLogs(context: Context, logs: List<BlockLogEntry>) {
@@ -559,6 +572,7 @@ object FocusStateManager {
             arr.put(obj)
         }
         prefs(context).edit().putString(KEY_BLOCK_LOGS, arr.toString()).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.onLocalMutation(context)
     }
 
     private fun ensureTodayStats(context: Context) {
@@ -579,6 +593,7 @@ object FocusStateManager {
         val p = prefs(context)
         val current = p.getInt(KEY_STAT_SECONDS, 0)
         p.edit().putInt(KEY_STAT_SECONDS, current + seconds).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.recordTodayStats(context)
     }
 
     fun incrementBlockedAttempts(context: Context) {
@@ -586,6 +601,7 @@ object FocusStateManager {
         val p = prefs(context)
         val current = p.getInt(KEY_STAT_BLOCKED, 0)
         p.edit().putInt(KEY_STAT_BLOCKED, current + 1).apply()
+        if (!CloudSyncManager.isSuppressed()) CloudSyncManager.recordTodayStats(context)
     }
 
     fun getTodayFocusSeconds(context: Context): Int {
@@ -742,5 +758,128 @@ object FocusStateManager {
         val h = minuteOfDay / 60
         val m = minuteOfDay % 60
         return String.format(Locale.US, "%02d:%02d", h, m)
+    }
+
+    private fun todayDayKey(): String {
+        val c = Calendar.getInstance()
+        return String.format(Locale.US, "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH))
+    }
+
+    private fun todayStatInt(): Int {
+        val c = Calendar.getInstance()
+        return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
+    }
+
+    fun hasAnyUserData(context: Context): Boolean {
+        val p = prefs(context)
+        return getBlockedPackages(context).isNotEmpty() ||
+            getBlockedWebsites(context).isNotEmpty() ||
+            getGroups(context).isNotEmpty() ||
+            getSchedules(context).isNotEmpty() ||
+            getUsageLimits(context).isNotEmpty() ||
+            getBlockLogs(context).isNotEmpty() ||
+            p.getInt(KEY_STAT_SECONDS, 0) > 0 ||
+            p.getInt(KEY_STAT_BLOCKED, 0) > 0 ||
+            isStrictModeEnabled(context) ||
+            isKeepAwakeEnabled(context) ||
+            isPornBlockerEnabled(context) ||
+            isSortByUsage(context) ||
+            !isWebBlockerEnabled(context) ||
+            !isWebBlockerAlways(context) ||
+            getLanguage(context) != "en"
+    }
+
+    fun clearUserDataSilent(context: Context) {
+        CloudSyncManager.runSuppressingMutations {
+            prefs(context).edit().clear().apply()
+            cachedTodayUsage = emptyMap()
+            lastUsageCacheTime = 0L
+        }
+    }
+
+    fun exportCloudJson(context: Context): JSONObject {
+        ensureTodayStats(context)
+        val p = prefs(context)
+        return JSONObject().apply {
+            val pkgsArr = JSONArray()
+            getBlockedPackages(context).sorted().forEach { pkgsArr.put(it) }
+            put("blocked_packages", pkgsArr)
+
+            val websArr = JSONArray()
+            getBlockedWebsites(context).sorted().forEach { websArr.put(it) }
+            put("blocked_websites", websArr)
+
+            put("groups", try { JSONArray(p.getString(KEY_GROUPS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
+            put("schedules", try { JSONArray(p.getString(KEY_SCHEDULES, "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
+            put("usage_limits", try { JSONArray(p.getString(KEY_USAGE_LIMITS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
+            put("block_logs", try { JSONArray(p.getString(KEY_BLOCK_LOGS, "[]") ?: "[]") } catch (_: Exception) { JSONArray() })
+
+            put("strict_mode", isStrictModeEnabled(context))
+            put("keep_awake", isKeepAwakeEnabled(context))
+            put("porn_blocker", isPornBlockerEnabled(context))
+            put("sort_by_usage", isSortByUsage(context))
+            put("web_blocker_enabled", isWebBlockerEnabled(context))
+            put("web_blocker_always", isWebBlockerAlways(context))
+            put("language", getLanguage(context))
+
+            put("stat_day", p.getInt(KEY_STAT_DAY, todayStatInt()))
+            put("stat_day_key", todayDayKey())
+            put("stat_seconds", p.getInt(KEY_STAT_SECONDS, 0).coerceAtLeast(0))
+            put("stat_blocked", p.getInt(KEY_STAT_BLOCKED, 0).coerceAtLeast(0))
+        }
+    }
+
+    fun importCloudJsonSilent(context: Context, obj: JSONObject) {
+        CloudSyncManager.runSuppressingMutations {
+            val ed = prefs(context).edit()
+
+            val pkgs = linkedSetOf<String>()
+            obj.optJSONArray("blocked_packages")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i, "").trim()
+                    if (s.isNotEmpty()) pkgs.add(s)
+                }
+            }
+            ed.putStringSet(KEY_BLOCKED_PACKAGES, pkgs)
+
+            val webs = linkedSetOf<String>()
+            obj.optJSONArray("blocked_websites")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val s = arr.optString(i, "").trim().lowercase(Locale.US)
+                    if (s.isNotEmpty()) webs.add(s)
+                }
+            }
+            ed.putStringSet(KEY_BLOCKED_WEBSITES, webs)
+
+            ed.putString(KEY_GROUPS, (obj.optJSONArray("groups") ?: JSONArray()).toString())
+            ed.putString(KEY_SCHEDULES, (obj.optJSONArray("schedules") ?: JSONArray()).toString())
+            ed.putString(KEY_USAGE_LIMITS, (obj.optJSONArray("usage_limits") ?: JSONArray()).toString())
+            ed.putString(KEY_BLOCK_LOGS, (obj.optJSONArray("block_logs") ?: JSONArray()).toString())
+
+            ed.putBoolean(KEY_STRICT_MODE, obj.optBoolean("strict_mode", false))
+            ed.putBoolean(KEY_KEEP_AWAKE, obj.optBoolean("keep_awake", false))
+            ed.putBoolean(KEY_PORN_BLOCKER, obj.optBoolean("porn_blocker", false))
+            ed.putBoolean(KEY_SORT_BY_USAGE, obj.optBoolean("sort_by_usage", false))
+            ed.putBoolean(KEY_WEB_BLOCKER_ENABLED, obj.optBoolean("web_blocker_enabled", true))
+            ed.putBoolean(KEY_WEB_BLOCKER_ALWAYS, obj.optBoolean("web_blocker_always", true))
+            val lang = obj.optString("language", "en").trim().lowercase(Locale.US)
+            ed.putString(KEY_LANGUAGE, if (lang == "fa") "fa" else "en")
+
+            val tInt = todayStatInt()
+            val tKey = todayDayKey()
+            val cKey = obj.optString("stat_day_key", "").trim()
+            val cDay = obj.optInt("stat_day", -1)
+            val isToday = (cKey.isNotEmpty() && cKey == tKey) || (cKey.isEmpty() && cDay == tInt)
+            ed.putInt(KEY_STAT_DAY, tInt)
+            if (isToday) {
+                ed.putInt(KEY_STAT_SECONDS, obj.optInt("stat_seconds", 0).coerceAtLeast(0))
+                ed.putInt(KEY_STAT_BLOCKED, obj.optInt("stat_blocked", 0).coerceAtLeast(0))
+            } else {
+                ed.putInt(KEY_STAT_SECONDS, 0)
+                ed.putInt(KEY_STAT_BLOCKED, 0)
+            }
+
+            ed.apply()
+        }
     }
 }

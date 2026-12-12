@@ -157,6 +157,7 @@ object StatsSyncManager {
         }
         val act = ctx as? Activity
         io.execute {
+            CloudSyncManager.syncBlocking(appCtx, forcePullIfClean = true)
             val snap = collectLocalStats(appCtx)
             val res = AuthApi.syncStatsSync(appCtx, toJson(snap))
             if (res.ok) {
